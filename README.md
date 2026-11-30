@@ -11,3 +11,8 @@ GitHub Pages, from the `main` branch root. No build step: `index.html` plus the 
 
 ## Updating boundaries
 Replace a file in `layers/` with GeoJSON (WGS84). Keep the property names: `RANGE`, `SECTION`, `BEAT`, `COMP_NEW`.
+
+## Sign-in
+The page opens with a password screen. Only a salted SHA-256 hash of the password is stored in `index.html`.
+This keeps casual visitors out, but it is not real security: the site is static and the sheet is read directly by the browser.
+To change the password, compute `sha256("atr-tracker-v1:" + newPassword)` and replace `PASS_HASH` in `index.html`.
