@@ -71,6 +71,9 @@ a{color:inherit;text-underline-offset:3px}
 .mapnote{position:absolute;inset:auto 10px 10px 10px;z-index:500;background:rgba(255,255,255,.92);color:#10222a;border-radius:8px;padding:8px 10px;font-size:13px}
 footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
 .scroll{overflow-x:auto}
+button.show{min-height:36px;padding:4px 12px;font-size:13px}
+a.gm{font-size:12px;color:var(--mut);margin-left:6px}
+#log tr.on td{background:light-dark(#fff6d6,#2b2410)}
 .leaflet-control-zoom a{width:40px!important;height:40px!important;line-height:40px!important;font-size:22px!important}
 .mapwrap{position:relative}
 .mapwrap.full{position:fixed;inset:0;z-index:2000;background:var(--bg);padding:10px}
@@ -362,13 +365,14 @@ function drawTrail(R,people){
   });
  });
  if(!fitted){map.fitBounds(L.latLngBounds(pts.map(r=>[r.lat,r.lon])).pad(0.5),{maxZoom:16,animate:false});fitted=true}
- $('figNote').textContent=`${pts.length} positions on ${day}, about ${dist>=1000?(dist/1000).toFixed(2)+' km':Math.round(dist)+' m'} moved between reports. Shaded circles show GPS accuracy. Click a boundary or point for details.`;
+ $('figNote').textContent=`${pts.length} position${pts.length===1?"":"s"} on ${day}, about ${dist>=1000?(dist/1000).toFixed(2)+' km':Math.round(dist)+' m'} moved between reports. Shaded circles show GPS accuracy. Click a boundary or point for details.`;
 }
 
+let logList=[],focusMk=null;
 function renderLog(R){
  const q=$('q').value.trim().toLowerCase();
  const list=R.slice().reverse().map(r=>({r,w:where(r)})).filter(({r,w})=>(!sel||r.name===sel)&&(!q||[r.name,r.desig,r.date,r.time,r.dev,w.range,w.section,w.beat,w.compartment].join(' ').toLowerCase().includes(q)));
- $('log').innerHTML=list.map(({r,w})=>`<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.desig)}</td><td style="white-space:nowrap">${esc(r.date)}</td><td style="white-space:nowrap">${esc(r.time)}</td><td>${esc(w.range||'–')}</td><td>${esc(w.section||'–')}</td><td>${esc(w.beat||'–')}</td><td>${esc(w.compartment||'–')}</td><td class="n">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</td><td class="n">±${esc(r.acc)} m</td><td><code>${esc(r.dev)}</code></td><td><a href="https://www.google.com/maps?q=${encodeURIComponent(r.lat+','+r.lon)}" target="_blank" rel="noopener">Open</a></td></tr>`).join('')||'<tr><td colspan="12">No matching entries.</td></tr>';
+ logList=list;$('log').innerHTML=list.map(({r,w},i)=>`<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.desig)}</td><td style="white-space:nowrap">${esc(r.date)}</td><td style="white-space:nowrap">${esc(r.time)}</td><td>${esc(w.range||'–')}</td><td>${esc(w.section||'–')}</td><td>${esc(w.beat||'–')}</td><td>${esc(w.compartment||'–')}</td><td class="n">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</td><td class="n">±${esc(r.acc)} m</td><td><code>${esc(r.dev)}</code></td><td style="white-space:nowrap"><button type="button" class="show" data-i="${i}">Show on map</button> <a class="gm" href="https://www.google.com/maps?q=${encodeURIComponent(r.lat+','+r.lon)}" target="_blank" rel="noopener" title="Open in Google Maps (new tab)">Google ↗</a></td></tr>`).join('')||'<tr><td colspan="12">No matching entries.</td></tr>';
  $('logNote').textContent=`${list.length} of ${R.length} entries`+(sel?` for ${sel}`:'')+'. "–" means the point is outside the loaded boundaries.';
 }
 
@@ -386,6 +390,16 @@ const setFull=on=>{$('mapWrap').classList.toggle('full',on);$('fullBtn').textCon
 $('fullBtn').addEventListener('click',()=>setFull(!$('mapWrap').classList.contains('full')));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mapWrap').classList.contains('full'))setFull(false)});
 $('q').addEventListener('input',()=>render());
+$('log').addEventListener('click',e=>{const b=e.target.closest('button.show');if(!b||!map)return;const it=logList[+b.dataset.i];if(!it)return;const r=it.r,w=it.w;
+ if($('fDate').value!==r.date){$('fDate').value=r.date;fitted=true;render()}
+ document.querySelectorAll('#log tr.on').forEach(t=>t.classList.remove('on'));
+ const tr=[...document.querySelectorAll('#log button.show')].find(x=>{const o=logList[+x.dataset.i];return o&&o.r.ts===r.ts&&o.r.name===r.name});if(tr)tr.closest('tr').classList.add('on');
+ $('mapWrap').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
+ map.setView([r.lat,r.lon],Math.max(map.getZoom(),17),{animate:false});
+ if(focusMk)map.removeLayer(focusMk);
+ focusMk=L.circleMarker([r.lat,r.lon],{radius:16,color:'#e0b12c',weight:4,fill:false}).addTo(map);
+ focusMk.bindPopup(`<strong>${esc(r.name)}</strong> · ${esc(r.desig)}<br><b>Time</b> ${esc(r.date)} ${esc(r.time)}<br><b>Position</b> ${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}<br><b>Accuracy</b> ±${esc(r.acc)} m<br>`+['range','section','beat','compartment'].filter(k=>w[k]).map(k=>`<b>${tc(k)}</b> ${esc(w[k])}`).join('<br>')).openPopup();
+});
 for(const k of Object.keys(F)){const el=$('f'+k[0].toUpperCase()+k.slice(1));el.addEventListener('change',()=>{F[k]=el.value;if(k==='range'){F.section='';F.beat=''}if(k==='section')F.beat='';sel=null;fitted=false;if(hlLayer&&map){map.removeLayer(hlLayer);hlLayer=null}render();zoomArea()})}
 $('fClear').addEventListener('click',()=>{for(const k in F)F[k]='';if(hlLayer&&map){map.removeLayer(hlLayer);hlLayer=null}sel=null;fitted=false;render()});
 function zoomArea(){if(!map)return;const pick=F.beat?['beat','BEAT',F.beat]:F.section?['section','SECTION',F.section]:F.range?['range','RANGE',F.range]:null;if(!pick||!GEO[pick[0]])return;const fs=GEO[pick[0]].features.filter(f=>f.properties[pick[1]]===pick[2]);if(!fs.length)return;
