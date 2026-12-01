@@ -278,7 +278,9 @@ function rows(){
  const ix=k=>h.findIndex(x=>x.startsWith(k));
  const c={n:ix('name'),d:ix('desig'),dt:ix('date'),t:ix('time'),lo:ix('long'),la:ix('lat'),a:ix('acc'),dv:ix('device')};
  if(c.n<0)return[];
- return LOG.slice(1).filter(r=>r&&r[c.n]).map(r=>({name:String(r[c.n]).trim(),desig:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),ts:toTs(r[c.dt],r[c.t])})).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).sort((a,b)=>a.ts-b.ts);
+ // Rows whose name or designation is "admin" are test entries and are ignored.
+ const isAdmin=v=>String(v||'').trim().toLowerCase()==='admin';
+ return LOG.slice(1).filter(r=>r&&r[c.n]&&!isAdmin(r[c.n])&&!isAdmin(r[c.d])).map(r=>({name:String(r[c.n]).trim(),desig:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),ts:toTs(r[c.dt],r[c.t])})).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).sort((a,b)=>a.ts-b.ts);
 }
 
 const F={staff:'',desig:'',status:'',range:'',section:'',beat:''};
