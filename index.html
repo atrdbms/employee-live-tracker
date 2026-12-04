@@ -71,6 +71,15 @@ a{color:inherit;text-underline-offset:3px}
 .mapnote{position:absolute;inset:auto 10px 10px 10px;z-index:500;background:rgba(255,255,255,.92);color:#10222a;border-radius:8px;padding:8px 10px;font-size:13px}
 footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
 .scroll{overflow-x:auto}
+td.lc{font-weight:600}
+td.g{background:light-dark(#d6f0dc,#173d24);color:light-dark(#14532d,#b9f0c8)}
+td.b{background:light-dark(#ead9c6,#3e2a17);color:light-dark(#5a3714,#f0d6b8)}
+td.r1{background:light-dark(#fde4e4,#3a1a1a);color:light-dark(#7f1d1d,#ffd4d4)}
+td.r2{background:light-dark(#f8b9b9,#6a2222);color:light-dark(#7f1d1d,#ffe1e1)}
+td.r3{background:light-dark(#e04848,#a31f1f);color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--mut);margin:0 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
 button.show{min-height:36px;padding:4px 12px;font-size:13px}
 a.gm{font-size:12px;color:var(--mut);margin-left:6px}
 #log tr.on td{background:light-dark(#fff6d6,#2b2410)}
@@ -192,6 +201,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <h2 style="margin:0">Location log</h2>
     <input id="q" type="search" placeholder="Search name, beat, range, device…" aria-label="Search log" style="flex:0 1 320px">
    </div>
+   <p class="legend"><span><i style="background:#2f9e55"></i>Compartment found</span><span><i style="background:#8b5a2b"></i>Beat found, no compartment</span><span><i style="background:linear-gradient(90deg,#fde4e4,#f8b9b9,#e04848)"></i>Outside beat boundaries (range, section, beat: light to strong red)</span></p>
    <div class="scroll">
     <table class="stack">
      <thead><tr><th>Name</th><th>Designation</th><th>Date</th><th>Time</th><th>Range</th><th>Section</th><th>Beat</th><th>Compartment</th><th class="n">Lat, Long</th><th class="n">Accuracy</th><th>Device</th><th>Map</th></tr></thead>
@@ -371,10 +381,18 @@ function drawTrail(R,people){
 }
 
 let logList=[],focusMk=null;
+// Colour the location cells by how precisely the point matched the boundaries:
+// compartment found = green; beat found but no compartment = brown; no beat = red (light to strong).
+function locCells(w){
+ const v=k=>esc(w[k]||'–');
+ if(w.compartment)return ['range','section','beat','compartment'].map(k=>`<td class="lc g">${v(k)}</td>`).join('');
+ if(w.beat)return ['range','section','beat'].map(k=>`<td class="lc b">${v(k)}</td>`).join('')+`<td class="lc b">–</td>`;
+ return `<td class="lc r1">${v('range')}</td><td class="lc r2">${v('section')}</td><td class="lc r3">${v('beat')}</td><td class="lc r3">${v('compartment')}</td>`;
+}
 function renderLog(R){
  const q=$('q').value.trim().toLowerCase();
  const list=R.slice().reverse().map(r=>({r,w:where(r)})).filter(({r,w})=>(!sel||r.name===sel)&&(!q||[r.name,r.desig,r.date,r.time,r.dev,w.range,w.section,w.beat,w.compartment].join(' ').toLowerCase().includes(q)));
- logList=list;$('log').innerHTML=list.map(({r,w},i)=>`<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.desig)}</td><td style="white-space:nowrap">${esc(r.date)}</td><td style="white-space:nowrap">${esc(r.time)}</td><td>${esc(w.range||'–')}</td><td>${esc(w.section||'–')}</td><td>${esc(w.beat||'–')}</td><td>${esc(w.compartment||'–')}</td><td class="n">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</td><td class="n">±${esc(r.acc)} m</td><td><code>${esc(r.dev)}</code></td><td style="white-space:nowrap"><button type="button" class="show" data-i="${i}">Show on map</button> <a class="gm" href="https://www.google.com/maps?q=${encodeURIComponent(r.lat+','+r.lon)}" target="_blank" rel="noopener" title="Open in Google Maps (new tab)">Google ↗</a></td></tr>`).join('')||'<tr><td colspan="12">No matching entries.</td></tr>';
+ logList=list;$('log').innerHTML=list.map(({r,w},i)=>`<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.desig)}</td><td style="white-space:nowrap">${esc(r.date)}</td><td style="white-space:nowrap">${esc(r.time)}</td>${locCells(w)}<td class="n">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</td><td class="n">±${esc(r.acc)} m</td><td><code>${esc(r.dev)}</code></td><td style="white-space:nowrap"><button type="button" class="show" data-i="${i}">Show on map</button> <a class="gm" href="https://www.google.com/maps?q=${encodeURIComponent(r.lat+','+r.lon)}" target="_blank" rel="noopener" title="Open in Google Maps (new tab)">Google ↗</a></td></tr>`).join('')||'<tr><td colspan="12">No matching entries.</td></tr>';
  $('logNote').textContent=`${list.length} of ${R.length} entries`+(sel?` for ${sel}`:'')+'. "–" means the point is outside the loaded boundaries.';
 }
 
