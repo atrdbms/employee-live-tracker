@@ -162,6 +162,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
    <label>To date<input type="date" id="fTo"></label>
    <label>Staff<select id="fStaff"></select></label>
    <label>Designation<select id="fDesig"></select></label>
+   <label>Employment<select id="fEmp"></select></label>
+   <label>Cadre<select id="fCadre"></select></label>
    <label>Status<select id="fStatus"><option value="">All</option><option value="live">Live (under 15 min)</option><option value="idle">Within the hour</option><option value="off">Older</option></select></label>
    <label>Range<select id="fRange"></select></label>
    <label>Section<select id="fSection"></select></label>
@@ -194,6 +196,24 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
    </section>
   </div>
 
+  <section class="panel" id="reports" style="margin-top:28px" aria-label="Reports">
+   <div class="hd" style="justify-content:space-between;margin-bottom:10px">
+    <h2 style="margin:0">Reports</h2>
+    <div class="ctl" style="margin:0">
+     <select id="rType" aria-label="Report type">
+      <option value="summary">Summary (all staff)</option>
+      <option value="Regular">Regular staff</option>
+      <option value="Outsourcing">Outsourcing staff</option>
+      <option value="cadre">Cadre-wise</option>
+     </select>
+     <button id="rPdf" type="button">Download PDF</button>
+    </div>
+   </div>
+   <p class="note" id="rSub" style="margin:0 0 10px"></p>
+   <div id="rBody"></div>
+   <p class="note" id="rMsg"></p>
+  </section>
+
   <section class="charts" aria-label="Charts">
    <div class="panel"><h3>Pings by hour</h3><p id="cHourSub">Selected day</p><div class="cfig"><svg id="cHour" role="img" aria-label="Location pings by hour of day"></svg></div></div>
    <div class="panel"><h3>Pings per day</h3><p>Last 14 days with data</p><div class="cfig"><svg id="cDay" role="img" aria-label="Location pings per day"></svg></div></div>
@@ -224,7 +244,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 {
 const SHEET='1Tuu20MIC279drwWkGVW9ECoIPZTGixJMeKCjUt0Femk';
 const SERVER='Google Sheets';
-let LOG=[];
+let LOG=[],DET=[];
+// Staff details tab: Name -> employment type and cadre
+function details(){const m={};const h=(DET[0]||[]).map(x=>String(x).toLowerCase());const n=h.findIndex(x=>x.startsWith('name')),e=h.findIndex(x=>x.startsWith('employ')),c=h.findIndex(x=>x.startsWith('cadre'));if(n<0)return m;DET.slice(1).forEach(r=>{const k=String(r[n]||'').trim().toLowerCase();if(!k)return;const et=String(r[e]||'').trim();m[k]={emp:/^out/i.test(et)?'Outsourcing':/^reg/i.test(et)?'Regular':(et?tc(et):''),cadre:tc(String(r[c]||'').trim())}});return m}
 let live=false,storedAt=null,sel=null,fitted=false;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -294,24 +316,27 @@ function rows(){
  const c={n:ix('name'),d:ix('desig'),dt:ix('date'),t:ix('time'),lo:ix('long'),la:ix('lat'),a:ix('acc'),dv:ix('device')};
  if(c.n<0)return[];
  // Rows whose name or designation is "admin" are test entries and are ignored.
+ const D=details();
  const isAdmin=v=>String(v||'').trim().toLowerCase()==='admin';
- return LOG.slice(1).filter(r=>r&&r[c.n]&&!isAdmin(r[c.n])&&!isAdmin(r[c.d])).map(r=>({name:String(r[c.n]).trim(),desig:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),ts:toTs(r[c.dt],r[c.t])})).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).sort((a,b)=>a.ts-b.ts);
+ return LOG.slice(1).filter(r=>r&&r[c.n]&&!isAdmin(r[c.n])&&!isAdmin(r[c.d])).map(r=>({name:String(r[c.n]).trim(),desig:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),emp:(D[String(r[c.n]).trim().toLowerCase()]||{}).emp||'Not set',cadre:(D[String(r[c.n]).trim().toLowerCase()]||{}).cadre||'Not set',ts:toTs(r[c.dt],r[c.t])})).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).sort((a,b)=>a.ts-b.ts);
 }
 
-const F={from:'',to:'',staff:'',desig:'',status:'',range:'',section:'',beat:''};
+const F={from:'',to:'',staff:'',desig:'',emp:'',cadre:'',status:'',range:'',section:'',beat:''};
 const isoIST=ts=>new Date(ts+19800000).toISOString().slice(0,10);
 function opts(id,vals,cur,all){const el=$(id);el.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('');if(cur&&!vals.includes(cur)){F[id.slice(1).toLowerCase()]='';}}
 const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y));
 const geoNames=(k,f)=>GEO[k]?GEO[k].features.map(x=>x.properties).filter(f||(()=>true)):[];
 function filterOptions(A){
  opts('fStaff',uniq(A.map(r=>r.name)),F.staff,'All staff');
+ opts('fEmp',uniq(['Regular','Outsourcing'].concat(A.map(r=>r.emp))),F.emp,'All types');
+ opts('fCadre',uniq(A.map(r=>r.cadre)),F.cadre,'All cadres');
  opts('fDesig',uniq(A.map(r=>r.desig)),F.desig,'All designations');
  opts('fRange',uniq(geoNames('range').map(p=>p.RANGE).concat(A.map(r=>where(r).range))),F.range,'All ranges');
  opts('fSection',uniq(geoNames('section',p=>!F.range||p.RANGE===F.range).map(p=>p.SECTION).concat(A.filter(r=>!F.range||where(r).range===F.range).map(r=>where(r).section))),F.section,'All sections');
  opts('fBeat',uniq(geoNames('beat',p=>(!F.range||p.RANGE===F.range)&&(!F.section||p.SECTION===F.section)).map(p=>p.BEAT).concat(A.filter(r=>(!F.range||where(r).range===F.range)&&(!F.section||where(r).section===F.section)).map(r=>where(r).beat))),F.beat,'All beats');
  $('fStatus').value=F.status;$('fFrom').value=F.from;$('fTo').value=F.to;
 }
-function applyF(A,status){return A.filter(r=>{const w=where(r);const di=isoIST(r.ts);return(!F.from||di>=F.from)&&(!F.to||di<=F.to)&&(!F.staff||r.name===F.staff)&&(!F.desig||r.desig===F.desig)&&(!F.range||w.range===F.range)&&(!F.section||w.section===F.section)&&(!F.beat||w.beat===F.beat)&&(!F.status||status(r.name)===F.status)})}
+function applyF(A,status){return A.filter(r=>{const w=where(r);const di=isoIST(r.ts);return(!F.from||di>=F.from)&&(!F.to||di<=F.to)&&(!F.staff||r.name===F.staff)&&(!F.desig||r.desig===F.desig)&&(!F.emp||r.emp===F.emp)&&(!F.cadre||r.cadre===F.cadre)&&(!F.range||w.range===F.range)&&(!F.section||w.section===F.section)&&(!F.beat||w.beat===F.beat)&&(!F.status||status(r.name)===F.status)})}
 function render(){
  const A=rows(),now=Date.now();
  const allPeople=[...new Set(A.map(r=>r.name))];
@@ -336,6 +361,7 @@ function render(){
  drawTrail(R,allPeople);
  renderLog(R);
  drawCharts(R,allPeople);
+ renderReport(R);
 }
 
 function colChart(svg,labels,vals,hl){
@@ -387,6 +413,57 @@ function drawTrail(R,people){
 }
 
 let logList=[],focusMk=null;
+// ---------- reports ----------
+const fmtKm=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
+function staffStats(R){const by={};R.forEach(r=>{(by[r.name]=by[r.name]||[]).push(r)});
+ return Object.entries(by).map(([n,q])=>{let d=0;for(let j=1;j<q.length;j++)if(q[j].date===q[j-1].date)d+=hav(q[j-1],q[j]);const ws=q.map(where);
+  return{name:n,desig:q[q.length-1].desig,emp:q[0].emp,cadre:q[0].cadre,days:new Set(q.map(r=>r.date)).size,pings:q.length,first:q[0].date+' '+q[0].time.slice(0,5),last:q[q.length-1].date+' '+q[q.length-1].time.slice(0,5),dist:d,ranges:uniq(ws.map(w=>w.range)).join(', ')||'–',beats:uniq(ws.map(w=>w.beat)).join(', ')||'–'}}).sort((a,b)=>a.name.localeCompare(b.name))}
+function groupRows(S,key){const g={};S.forEach(s=>{const k=s[key];g[k]=g[k]||{k,staff:0,pings:0,days:0,dist:0};g[k].staff++;g[k].pings+=s.pings;g[k].days+=s.days;g[k].dist+=s.dist});return Object.values(g).sort((a,b)=>a.k.localeCompare(b.k))}
+const STAFF_COLS=['Name','Designation','Employment','Cadre','Days reported','Pings','First report','Last report','Distance','Ranges','Beats'];
+const staffRow=s=>[s.name,s.desig,s.emp,s.cadre,s.days,s.pings,s.first,s.last,fmtKm(s.dist),s.ranges,s.beats];
+function buildReport(R){
+ const t=$('rType').value;let S=staffStats(R);
+ const fromTo=(F.from||F.to)?`${F.from||'start'} to ${F.to||'today'}`:'all dates';
+ const sections=[];let title;
+ if(t==='summary'){title='Staff tracking summary';
+  sections.push({h:'By employment type',cols:['Employment type','Staff','Pings','Staff-days reported','Distance'],rows:groupRows(S,'emp').map(g=>[g.k,g.staff,g.pings,g.days,fmtKm(g.dist)])});
+  sections.push({h:'By cadre',cols:['Cadre','Staff','Pings','Staff-days reported','Distance'],rows:groupRows(S,'cadre').map(g=>[g.k,g.staff,g.pings,g.days,fmtKm(g.dist)])});
+  sections.push({h:'Staff-wise',cols:STAFF_COLS,rows:S.map(staffRow)});}
+ else if(t==='cadre'){title='Cadre-wise staff report';
+  groupRows(S,'cadre').forEach(g=>sections.push({h:`${g.k} (${g.staff} staff, ${g.pings} ping${g.pings===1?'':'s'})`,cols:STAFF_COLS,rows:S.filter(s=>s.cadre===g.k).map(staffRow)}));}
+ else{title=t+' staff report';S=S.filter(s=>s.emp===t);sections.push({h:`${t} staff (${S.length})`,cols:STAFF_COLS,rows:S.map(staffRow)});}
+ const extra=['staff','desig','emp','cadre','status','range','section','beat'].filter(k=>F[k]).map(k=>`${k==='desig'?'designation':k==='emp'?'employment':k}: ${F[k]}`).join(', ');
+ return{title,sub:`Period: ${fromTo}${extra?' · Filters: '+extra:''} · Generated ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST`,sections};
+}
+function renderReport(R){const rep=buildReport(R);$('rSub').textContent=rep.title+' · '+rep.sub;
+ $('rBody').innerHTML=rep.sections.map(sec=>`<h3 style="font-size:16px;margin:14px 0 6px">${esc(sec.h)}</h3><div class="scroll"><table class="stack"><thead><tr>${sec.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${sec.rows.length?sec.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${sec.cols.length}">No staff for this selection.</td></tr>`}</tbody></table></div>`).join('');
+ const unset=staffStats(R).filter(s=>s.emp==='Not set'||s.cadre==='Not set').length;
+ $('rMsg').textContent=unset?`${unset} staff ${unset===1?'member has':'members have'} no employment type or cadre yet. Fill them in the "Staff details" tab of the Google Sheet.`:'';}
+function loadScript(src){return new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('load'));document.head.appendChild(e)})}
+function imgPNG(img){try{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);return c.toDataURL('image/png')}catch(e){return null}}
+async function downloadPDF(){
+ if(window.claude){$('rMsg').textContent='PDF download works on the GitHub site, not inside this Claude preview.';return}
+ const btn=$('rPdf');btn.disabled=true;btn.textContent='Preparing…';$('rMsg').textContent='';
+ try{
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+  const rep=buildReport(applyF(rows(),p=>{const L=rows().filter(r=>r.name===p).pop();const d=Date.now()-(L?L.ts:0);return d<9e5?'live':d<36e5?'idle':'off'}));
+  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const W=doc.internal.pageSize.getWidth();
+  const imgs=document.querySelectorAll('header .logo img');const a=imgs[0]&&imgPNG(imgs[0]),b=imgs[1]&&imgPNG(imgs[1]);
+  if(a)doc.addImage(a,'PNG',12,8,18,18);if(b)doc.addImage(b,'PNG',W-30,8,18,18);
+  doc.setFontSize(15);doc.setFont(undefined,'bold');doc.text('Amrabad Tiger Reserve · Government of Telangana',W/2,14,{align:'center'});
+  doc.setFontSize(12);doc.text(rep.title,W/2,21,{align:'center'});doc.setFont(undefined,'normal');doc.setFontSize(8.5);doc.text(doc.splitTextToSize(rep.sub,W-70),W/2,27,{align:'center'});
+  let y=36;
+  rep.sections.forEach(sec=>{doc.setFontSize(11);doc.setFont(undefined,'bold');if(y>180){doc.addPage();y=16}doc.text(sec.h,12,y);doc.setFont(undefined,'normal');
+   doc.autoTable({startY:y+2,head:[sec.cols],body:sec.rows.length?sec.rows.map(r=>r.map(String)):[['No staff for this selection.']],styles:{fontSize:8,cellPadding:1.6},headStyles:{fillColor:[11,61,74]},margin:{left:12,right:12}});
+   y=doc.lastAutoTable.finalY+10});
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.text(`Page ${i} of ${n}`,W-12,200,{align:'right'})}
+  const name=`ATR_${rep.title.replace(/[^A-Za-z]+/g,'_')}_${isoIST(Date.now())}.pdf`;
+  try{doc.save(name)}catch(e){throw new Error('save')}
+  $('rMsg').textContent='PDF downloaded: '+name;
+ }catch(e){$('rMsg').textContent=e.message==='load'?'The PDF tool could not load. Check the internet connection and try again.':'This view cannot download files. Open the GitHub site to download the PDF.'}
+ finally{btn.disabled=false;btn.textContent='Download PDF'}
+}
 // Colour the location cells by how precisely the point matched the boundaries:
 // compartment found = green; beat found but no compartment = brown; no beat = red (light to strong).
 function locCells(w){
@@ -416,6 +493,8 @@ const setFull=on=>{$('mapPanel').classList.toggle('full',on);document.body.style
 $('fullBtn').addEventListener('click',()=>setFull(!$('mapPanel').classList.contains('full')));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mapPanel').classList.contains('full'))setFull(false)});
 $('q').addEventListener('input',()=>render());
+$('rType').addEventListener('change',()=>render());
+$('rPdf').addEventListener('click',downloadPDF);
 $('log').addEventListener('click',e=>{const b=e.target.closest('button.show');if(!b||!map)return;const it=logList[+b.dataset.i];if(!it)return;const r=it.r,w=it.w;
  if($('fDate').value!==r.date){$('fDate').value=r.date;fitted=true;render()}
  document.querySelectorAll('#log tr.on').forEach(t=>t.classList.remove('on'));
@@ -439,7 +518,8 @@ initMap();buildLayerToggles();render();loadLayers();
 // ---------- live sheet: Google Sheets connector inside Claude, public CSV elsewhere ----------
 function parseCSV(t){const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){row.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);out.push(row);row=[];f=''}else f+=c}if(f||row.length){row.push(f);out.push(row)}return out}
 async function csvOnce(){try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Sheet1&headers=1&t=${Date.now()}`);if(!r.ok)throw new Error('HTTP '+r.status);const v=parseCSV(await r.text()).filter(x=>x.some(Boolean));if(!v.length||!/name/i.test(v[0][0]))throw new Error('not shared');gotData(v)}catch(e){if(live)setSrc('idle','Live data paused · retrying');else{setSrc('off','Not connected');$('msg').textContent='Could not read the Google Sheet. Share it as "Anyone with the link can view" for this site to show live positions.'}}}
-function csvLoop(){csvOnce();setInterval(()=>{if(!document.hidden)csvOnce()},60000)}
+async function detOnce(){try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('Staff details')}&headers=1&t=${Date.now()}`);if(!r.ok)return;const v=parseCSV(await r.text()).filter(x=>x.some(Boolean));if(v.length&&/name/i.test(v[0][0])){DET=v;render()}}catch(e){}}
+function csvLoop(){detOnce();setInterval(()=>{if(!document.hidden)detOnce()},300000);csvOnce();setInterval(()=>{if(!document.hidden)csvOnce()},60000)}
 const ERR={needs_reauth:'Your Google Sheets connection has expired. Reconnect Google Sheets in claude.ai Settings → Connectors.',server_not_connected:'Add the Google Sheets connector in claude.ai Settings → Connectors to see live data.',selection_required:'Choose which Google Sheets connector to use when claude.ai asks.',not_in_manifest:'Google Sheets access is turned off for this page.',blocked_by_policy:'Your organisation blocks Google Sheets access for this page.',approval_required:'Allow this page to read Google Sheets to see live data. Press "Refresh now".'};
 let mcp=null;
 function onEv(ev){
@@ -455,6 +535,7 @@ const startData=async()=>{
  if(!window.claude)return csvLoop();
  try{mcp=await window.claude.use('mcp')}catch(e){mcp=null}
  if(!mcp)return csvLoop();
+ mcp.watchTool(SERVER,'get_values',{spreadsheetId:SHEET,range:'Staff details!A1:C'},ev=>{if(ev.type==='data'){const v=ev.result&&ev.result.payload&&ev.result.payload.values;if(Array.isArray(v)){DET=v;render()}}},{refetchInterval:300000,cache:{staleTime:60000,gcTime:600000}});
  mcp.watchTool(SERVER,'get_values',{spreadsheetId:SHEET,range:'Sheet1!A1:H'},onEv,{refetchInterval:60000,cache:{staleTime:30000,gcTime:300000}});
 };
 // Simple sign-in screen. Only a salted SHA-256 hash of the password is stored here.
