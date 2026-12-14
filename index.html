@@ -180,7 +180,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <button type="button" data-base="sat" aria-pressed="true">Satellite</button>
       <button type="button" data-base="hyb" aria-pressed="false">Satellite + labels</button>
      </div>
-     <select id="fDate" aria-label="Date"></select>
+     <label class="chk" style="cursor:default">From <input type="date" id="mFrom" aria-label="From date" style="border:0;background:none;color:inherit;font:inherit;min-height:0;width:9.5em;padding:0"></label>
+     <label class="chk" style="cursor:default">To <input type="date" id="mTo" aria-label="To date" style="border:0;background:none;color:inherit;font:inherit;min-height:0;width:9.5em;padding:0"></label>
      <button id="fit" type="button">Zoom to staff</button>
      <button id="whole" type="button">Whole reserve</button>
      <button id="refresh" type="button">Refresh now</button>
@@ -215,10 +216,10 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   </section>
 
   <section class="charts" aria-label="Charts">
-   <div class="panel"><h3>Pings by hour</h3><p id="cHourSub">Selected day</p><div class="cfig"><svg id="cHour" role="img" aria-label="Location pings by hour of day"></svg></div></div>
+   <div class="panel"><h3>Pings by hour</h3><p id="cHourSub">Selected dates</p><div class="cfig"><svg id="cHour" role="img" aria-label="Location pings by hour of day"></svg></div></div>
    <div class="panel"><h3>Pings per day</h3><p>Last 14 days with data</p><div class="cfig"><svg id="cDay" role="img" aria-label="Location pings per day"></svg></div></div>
-   <div class="panel"><h3>Pings by range</h3><p id="cRangeSub">Selected day</p><div class="bars" id="cRange"></div></div>
-   <div class="panel"><h3>Distance covered by staff</h3><p id="cDistSub">Selected day, straight lines between reports</p><div class="bars" id="cDist"></div></div>
+   <div class="panel"><h3>Pings by range</h3><p id="cRangeSub">Selected dates</p><div class="bars" id="cRange"></div></div>
+   <div class="panel"><h3>Distance covered by staff</h3><p id="cDistSub">Selected dates, straight lines between reports</p><div class="bars" id="cDist"></div></div>
   </section>
 
   <section style="margin-top:28px">
@@ -354,8 +355,8 @@ function render(){
  $('kPings').textContent=R.filter(r=>r.date===today).length;
  const Lr=R[R.length-1];$('kLast').textContent=Lr?Lr.time.slice(0,5):'–';
  const dates=[...new Set(R.map(r=>r.date))].sort((a,b)=>toTs(b)-toTs(a));
- const fd=$('fDate'),cur=dates.includes(fd.value)?fd.value:dates[0];
- fd.innerHTML=dates.length?dates.map(d=>`<option${d===cur?' selected':''}>${esc(d)}</option>`).join(''):'<option>No data</option>';
+ if(!ranged()&&!dates.includes(mapDay))mapDay=dates[0]||'';
+ $('mFrom').value=F.from;$('mTo').value=F.to;
  if(sel&&!people.includes(sel))sel=null;
  $('staff').innerHTML=people.length?people.map(p=>{const r=last[p],s=status(p),w=where(r);return `<button class="st" type="button" data-p="${esc(p)}" aria-pressed="${sel===p}"><span class="dot ${s}"></span><span><span class="nm">${esc(p)}</span><br><span class="ds">${esc(r.desig)}${w.beat?' · '+esc(w.beat)+' beat':''}${w.range?', '+esc(w.range):''}</span></span><span class="ago">${esc(ago(now-r.ts))}<br>${esc(r.time.slice(0,5))}</span></button>`}).join(''):`<p class="note">${A.length?'No staff match these filters.':'No staff have reported yet. Waiting for the sheet…'}</p>`;
  drawTrail(R,allPeople);
@@ -376,30 +377,30 @@ function colChart(svg,labels,vals,hl){
 }
 function barRows(el,items,fmt){const max=Math.max(1e-9,...items.map(x=>x[1]));el.innerHTML=items.length?items.map(([k,v])=>`<div class="bar"><span title="${esc(k)}">${esc(k)}</span><span><i style="width:${(v/max*100).toFixed(1)}%"></i></span><b>${esc(fmt(v))}</b></div>`).join(''):'<p class="empty">No reports for this selection.</p>'}
 function drawCharts(R,allPeople){
- const day=$('fDate').value,D=R.filter(r=>r.date===day&&(!sel||r.name===sel));
+ const day=spanLabel(),D=R.filter(r=>inSpan(r)&&(!sel||r.name===sel));
  const who=sel?' · '+sel:'';
  $('cHourSub').textContent=(day||'No day')+who;$('cRangeSub').textContent=(day||'No day')+who;$('cDistSub').textContent=(day||'No day')+', straight lines between reports';
  const hrs=Array(24).fill(0);D.forEach(r=>hrs[+r.time.slice(0,2)||0]++);
  const nowH=new Date(Date.now()+19800000).getUTCHours();
- colChart($('cHour'),hrs.map((_,i)=>String(i).padStart(2,'0')),hrs,i=>day===istDate(Date.now())&&i===nowH);
+ colChart($('cHour'),hrs.map((_,i)=>String(i).padStart(2,'0')),hrs,i=>!ranged()&&mapDay===istDate(Date.now())&&i===nowH);
  const S=R.filter(r=>!sel||r.name===sel);const days=[...new Set(S.map(r=>r.date))].sort((a,b)=>toTs(a)-toTs(b)).slice(-14);
- colChart($('cDay'),days.map(d=>d.slice(0,5)),days.map(d=>S.filter(r=>r.date===d).length),i=>days[i]===day);
+ colChart($('cDay'),days.map(d=>d.slice(0,5)),days.map(d=>S.filter(r=>r.date===d).length),i=>ranged()?true:days[i]===mapDay);
  const byR={};D.forEach(r=>{const k=where(r).range||'Outside boundaries';byR[k]=(byR[k]||0)+1});
  barRows($('cRange'),Object.entries(byR).sort((a,b)=>b[1]-a[1]),v=>v+(v===1?' ping':' pings'));
- const dist=[];allPeople.forEach(p=>{const q=R.filter(r=>r.date===day&&r.name===p);if(!q.length)return;let d=0;for(let j=1;j<q.length;j++)d+=hav(q[j-1],q[j]);dist.push([p,d])});
+ const dist=[];allPeople.forEach(p=>{const q=R.filter(r=>inSpan(r)&&r.name===p);if(!q.length)return;let d=0;for(let j=1;j<q.length;j++)if(q[j].date===q[j-1].date)d+=hav(q[j-1],q[j]);dist.push([p,d])});
  barRows($('cDist'),dist.sort((a,b)=>b[1]-a[1]),v=>v>=1000?(v/1000).toFixed(2)+' km':Math.round(v)+' m');
 }
 
 function drawTrail(R,people){
  if(!map)return;trail.clearLayers();
- const day=$('fDate').value;
- const pts=R.filter(r=>r.date===day&&(!sel||r.name===sel));
+ const day=spanLabel();
+ const pts=R.filter(r=>inSpan(r)&&(!sel||r.name===sel));
  $('mapTitle').textContent='Field map'+(sel?' · '+sel:' · all staff');
  if(!pts.length){$('figNote').textContent='';return}
  let dist=0;
  people.forEach((p,i)=>{
   const q=pts.filter(r=>r.name===p);if(!q.length)return;const col=COLORS[i%COLORS.length];
-  for(let j=1;j<q.length;j++)dist+=hav(q[j-1],q[j]);
+  for(let j=1;j<q.length;j++)if(q[j].date===q[j-1].date)dist+=hav(q[j-1],q[j]);
   L.polyline(q.map(r=>[r.lat,r.lon]),{color:col,weight:3,opacity:.9,dashArray:'6 5'}).addTo(trail);
   q.forEach((r,j)=>{const last=j===q.length-1,w=where(r);
    L.circle([r.lat,r.lon],{radius:r.acc||10,color:col,weight:1,fillOpacity:.12,interactive:false}).addTo(trail);
@@ -409,10 +410,14 @@ function drawTrail(R,people){
   });
  });
  if(!fitted){map.fitBounds(L.latLngBounds(pts.map(r=>[r.lat,r.lon])).pad(0.5),{maxZoom:16,animate:false});fitted=true}
- $('figNote').textContent=`${pts.length} position${pts.length===1?"":"s"} on ${day}, about ${dist>=1000?(dist/1000).toFixed(2)+' km':Math.round(dist)+' m'} moved between reports. Shaded circles show GPS accuracy. Click a boundary or point for details.`;
+ $('figNote').textContent=`${pts.length} position${pts.length===1?"":"s"} ${ranged()?'from':'on'} ${day}, about ${dist>=1000?(dist/1000).toFixed(2)+' km':Math.round(dist)+' m'} moved between reports. Shaded circles show GPS accuracy. Click a boundary or point for details.`;
 }
 
-let logList=[],focusMk=null;
+let logList=[],focusMk=null,mapDay='';
+// Map and day charts: the From/To range when set, otherwise the latest day with data.
+const ranged=()=>!!(F.from||F.to);
+const inSpan=r=>ranged()||r.date===mapDay;
+const spanLabel=()=>ranged()?(F.from&&F.to&&F.from===F.to?F.from.split('-').reverse().join('-'):`${F.from?F.from.split('-').reverse().join('-'):'start'} to ${F.to?F.to.split('-').reverse().join('-'):'today'}`):(mapDay||'No data');
 // ---------- reports ----------
 const fmtKm=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
 function staffStats(R){const by={};R.forEach(r=>{(by[r.name]=by[r.name]||[]).push(r)});
@@ -486,7 +491,7 @@ function gotData(v,at){LOG=v;live=true;storedAt=at||Date.now();$('msg').textCont
 // ---------- events ----------
 document.querySelectorAll('[data-base]').forEach(b=>b.addEventListener('click',()=>setBase(b.dataset.base)));
 $('staff').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;sel=sel===b.dataset.p?null:b.dataset.p;fitted=false;render()});
-$('fDate').addEventListener('change',()=>{fitted=false;render()});
+for(const [id,k] of [['mFrom','from'],['mTo','to']])$(id).addEventListener('change',()=>{F[k]=$(id).value;sel=null;fitted=false;render()});
 $('fit').addEventListener('click',()=>{fitted=false;render()});
 $('whole').addEventListener('click',()=>{if(map&&over.range)map.fitBounds(over.range.getBounds())});
 const setFull=on=>{$('mapPanel').classList.toggle('full',on);document.body.style.overflow=on?'hidden':'';$('fullBtn').textContent=on?'Exit full screen':'Full screen';if(map)setTimeout(()=>map.invalidateSize(),50)};
@@ -496,7 +501,7 @@ $('q').addEventListener('input',()=>render());
 $('rType').addEventListener('change',()=>render());
 $('rPdf').addEventListener('click',downloadPDF);
 $('log').addEventListener('click',e=>{const b=e.target.closest('button.show');if(!b||!map)return;const it=logList[+b.dataset.i];if(!it)return;const r=it.r,w=it.w;
- if($('fDate').value!==r.date){$('fDate').value=r.date;fitted=true;render()}
+ if(!inSpan(r)){mapDay=r.date;fitted=true;render()}
  document.querySelectorAll('#log tr.on').forEach(t=>t.classList.remove('on'));
  const tr=[...document.querySelectorAll('#log button.show')].find(x=>{const o=logList[+x.dataset.i];return o&&o.r.ts===r.ts&&o.r.name===r.name});if(tr)tr.closest('tr').classList.add('on');
  $('mapWrap').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
@@ -506,7 +511,7 @@ $('log').addEventListener('click',e=>{const b=e.target.closest('button.show');if
  focusMk.bindPopup(`<strong>${esc(r.name)}</strong> · ${esc(r.desig)}<br><b>Time</b> ${esc(r.date)} ${esc(r.time)}<br><b>Position</b> ${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}<br><b>Accuracy</b> ±${esc(r.acc)} m<br>`+['range','section','beat','compartment'].filter(k=>w[k]).map(k=>`<b>${tc(k)}</b> ${esc(w[k])}`).join('<br>')).openPopup();
 });
 for(const k of Object.keys(F)){const el=$('f'+k[0].toUpperCase()+k.slice(1));el.addEventListener('change',()=>{F[k]=el.value;if(k==='range'){F.section='';F.beat=''}if(k==='section')F.beat='';sel=null;fitted=false;if(hlLayer&&map){map.removeLayer(hlLayer);hlLayer=null}render();zoomArea()})}
-$('fClear').addEventListener('click',()=>{for(const k in F)F[k]='';if(hlLayer&&map){map.removeLayer(hlLayer);hlLayer=null}sel=null;fitted=false;render()});
+$('fClear').addEventListener('click',()=>{for(const k in F)F[k]='';mapDay='';if(hlLayer&&map){map.removeLayer(hlLayer);hlLayer=null}sel=null;fitted=false;render()});
 function zoomArea(){if(!map)return;const pick=F.beat?['beat','BEAT',F.beat]:F.section?['section','SECTION',F.section]:F.range?['range','RANGE',F.range]:null;if(!pick||!GEO[pick[0]])return;const fs=GEO[pick[0]].features.filter(f=>f.properties[pick[1]]===pick[2]);if(!fs.length)return;
  if(hlLayer)map.removeLayer(hlLayer);hlLayer=L.geoJSON({type:'FeatureCollection',features:fs},{style:{color:'#ffffff',weight:4,dashArray:'2 6',fill:true,fillColor:'#e0b12c',fillOpacity:.15},interactive:false}).addTo(map);map.fitBounds(hlLayer.getBounds(),{animate:false});fitted=true}
 let hlLayer=null;
