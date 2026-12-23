@@ -276,11 +276,15 @@ let DIR=[],STAFF=[];
 const key=v=>String(v??'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const nameKey=v=>String(v??'').toLowerCase().replace(/[^\p{L}\p{M}]/gu,'');
 const photoUrl=v=>/^https:\/\/(drive\.google\.com|lh\d\.googleusercontent\.com)\//.test(v||'')?v:'';
+// The most exact place, worded as in M-STrIPES and the employee database.
 function placeLabel(p){
- const a=[];if(p.basecamp)a.push(p.basecamp+' basecamp');if(p.beat)a.push(p.beat+' beat');if(p.section)a.push(p.section+' section');
- if(p.range)a.push(p.range+(/range/i.test(p.range)?'':' range'));
- if(!a.length&&p.division)a.push(p.division+(/division/i.test(p.division)?'':' division'));
- return a.join(', ')||p.place||'';
+ const add=(v,w,re)=>v+(re.test(v)?'':' '+w);
+ if(p.basecamp)return add(p.basecamp,'Base Camp',/camp$/i);
+ if(p.beat)return add(p.beat,'Beat',/beat$/i);
+ if(p.section)return add(p.section,'Section',/section$/i);
+ if(p.range)return add(p.range,'Range',/range$/i);
+ if(p.division)return add(p.division,'Division',/division$/i);
+ return p.place||'';
 }
 // Places typed one way in the employee database and another way in the beat boundaries.
 const BEAT_ALIAS={chintapallysi:'chinapallysi',nallachelamala:'nallachelumula',kasarajupalli:'kasarajupally',budevipaya:'bhudevipaya',tunikinuthala:'thukinuthala',gangadevi:'gangadevigutta',cherkur:'cherkuru',mallanagattu:'mallannagattu',kakunutithanda:'kakunithanda'};
