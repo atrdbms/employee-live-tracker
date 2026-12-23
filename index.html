@@ -123,10 +123,30 @@ body:not(.locked) #gate{display:none}
 :root[data-theme=dark] .bar i{background:#4fb3c4}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .bar i{background:#4fb3c4}}
 .bar b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 .empty{color:var(--mut);font-size:14px}
+/* official report sheet: always white paper with dark ink, also in dark mode */
+.sheet{color-scheme:light;background:#fff;color:#10222a;border:1px solid var(--line);border-radius:4px;padding:clamp(14px,2.2vw,32px)}
+.lh{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:16px;align-items:center;text-align:center;border-bottom:3px double var(--band);padding-bottom:14px}
+.lh p{margin:0;font-size:15px}.lh .org{font-size:clamp(18px,2vw,24px);font-weight:800;line-height:1.25;color:var(--band)}
+.rt{margin:18px 0 12px;text-align:center;font-size:18px;line-height:1.3}
+.meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 32px;margin:0;font-size:14px}
+.meta div{display:flex;gap:6px}.meta dt{color:var(--mut)}.meta dd{margin:0;font-weight:600}
+.sheet h4{margin:24px 0 8px;font-size:15px;line-height:1.35}
+.rep{table-layout:fixed;min-width:var(--w);font-size:13px;line-height:1.4;border:1px solid #9fb0b6}
+.rep th,.rep td{border:1px solid #c3ced2;padding:8px;text-align:left;vertical-align:middle;white-space:pre-line}
+.rep th{background:var(--band);color:#fff;border-color:#3b6470;font-size:12.5px;line-height:1.3;text-align:center}
+.rep td.c{text-align:center;white-space:pre}.rep td.r{text-align:right}.rep td.c,.rep td.r{font-variant-numeric:tabular-nums}
+.rep .nb{display:inline-block;max-width:100%}
+.rep tbody tr:nth-child(even) td{background:#f5f8f9}
+.rep tfoot td{font-weight:700;background:#e6edef;border-top:2px solid var(--band)}
+.sheet .note{margin-top:16px}
 @media(max-width:800px){.charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.logo{width:52px;height:52px}#map{height:60vh}
-table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}
+.lh{grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}.lh .logo{width:44px;height:44px}.lh p{font-size:12px}.lh .org{font-size:17px}
+.meta{display:grid}.rep{display:block;min-width:0;border-width:1px 0 0}.rep colgroup{display:none}.rep tbody,.rep tfoot{display:block}.rep.stack tr{padding:10px;border:0;border-bottom:1px solid #c3ced2}.rep.stack tr:nth-child(even){background:#f5f8f9}
+.rep.stack td,.rep.stack td.c,.rep.stack td.r{border:0;padding:3px 0 3px 8.5em;text-align:start;background:none}.rep.stack td::before{width:8em;margin-inline-start:-8.5em;white-space:normal;font-weight:400}
+.rep.stack tfoot tr{background:#e6edef}.rep.stack tfoot td{background:none;border:0}.rep.stack tfoot td:first-child{padding-left:0}.rep.stack tfoot td:first-child::before{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -229,8 +249,12 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
      <button id="rPdf" type="button">Download PDF</button>
     </div>
    </div>
-   <p class="note" id="rSub" style="margin:0 0 10px"></p>
-   <div id="rBody"></div>
+   <div class="sheet">
+    <div class="lh"><span class="logo l-tg" id="lhA"></span><div><p>Government of Telangana</p><p class="org">Amrabad Tiger Reserve</p><p>Employee Live Tracker</p></div><span class="logo l-atr" id="lhB"></span></div>
+    <h3 class="rt" id="rTitle"></h3>
+    <dl class="meta" id="rMeta"></dl>
+    <div id="rBody"></div>
+   </div>
    <p class="note" id="rMsg"></p>
   </section>
 
@@ -581,36 +605,51 @@ const inSpan=r=>ranged()||r.date===mapDay;
 const spanLabel=()=>ranged()?(F.from&&F.to&&F.from===F.to?F.from.split('-').reverse().join('-'):`${F.from?F.from.split('-').reverse().join('-'):'start'} to ${F.to?F.to.split('-').reverse().join('-'):'today'}`):(mapDay||'No data');
 // ---------- reports ----------
 const fmtKm=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
+const when=r=>r.date+'\n'+r.time.slice(0,5);   // date above time, so it never breaks in the middle
 let statsOf=null,statsOut=null;
 function staffStats(R){if(R===statsOf)return statsOut;statsOf=R;return statsOut=calcStats(R)}
 function calcStats(R){const by={};R.forEach(r=>{(by[r.name]=by[r.name]||[]).push(r)});
  return Object.entries(by).map(([n,q])=>{let d=0;for(let j=1;j<q.length;j++)if(q[j].date===q[j-1].date)d+=hav(q[j-1],q[j]);const ws=q.map(where);
-  return{name:n,desig:q[q.length-1].desig,place:q[q.length-1].prof.place||'–',emp:q[0].emp,cadre:q[0].cadre,days:new Set(q.map(r=>r.date)).size,pings:q.length,first:q[0].date+' '+q[0].time.slice(0,5),last:q[q.length-1].date+' '+q[q.length-1].time.slice(0,5),dist:d,ranges:uniq(ws.map(w=>w.range)).join(', ')||'–',beats:uniq(ws.map(w=>w.beat)).join(', ')||'–'}}).sort((a,b)=>a.name.localeCompare(b.name))}
-function groupRows(S,key){const g={};S.forEach(s=>{const k=s[key];g[k]=g[k]||{k,staff:0,pings:0,days:0,dist:0};g[k].staff++;g[k].pings+=s.pings;g[k].days+=s.days;g[k].dist+=s.dist});return Object.values(g).sort((a,b)=>a.k.localeCompare(b.k))}
-const STAFF_COLS=['Name','Designation','Place of working','Employment','Cadre','Days reported','Pings','First report','Last report','Distance','Ranges','Beats'];
-const staffRow=s=>[s.name,s.desig,s.place,s.emp,s.cadre,s.days,s.pings,s.first,s.last,fmtKm(s.dist),s.ranges,s.beats];
+  return{name:n,desig:q[q.length-1].desig,place:q[q.length-1].prof.place||'–',emp:q[0].emp,cadre:q[0].cadre,days:new Set(q.map(r=>r.date)).size,pings:q.length,first:when(q[0]),last:when(q[q.length-1]),dist:d,ranges:uniq(ws.map(w=>w.range)),beats:uniq(ws.map(w=>w.beat))}}).sort((a,b)=>a.name.localeCompare(b.name))}
+function groupRows(S,key){const g={};S.forEach(s=>{const k=s[key];g[k]=g[k]||{k,staff:0,pings:0,days:0,dist:0};g[k].staff++;g[k].pings+=s.pings;g[k].days+=s.days;g[k].dist+=s.dist});return Object.values(g).sort((a,b)=>(a.k==='Not set')-(b.k==='Not set')||a.k.localeCompare(b.k))}
+// Report columns: [heading, width in %, alignment]. The page and the PDF use the same widths, so every table of a report lines up.
+const STAFF_COLS=[['S. No.',4,'c'],['Name',10.5],['Designation',9],['Place of working',9],['Employment',8],['Cadre',6.5],['Days reported',5.5,'r'],['Pings',4.5,'r'],['First report',8,'c'],['Last report',8,'c'],['Distance (km)',6,'r'],['Ranges',8],['Beats',13]];
+const groupCols=t=>[['S. No.',7,'c'],[t,33],['Staff',15,'r'],['Pings',15,'r'],['Staff-days reported',15,'r'],['Distance (km)',15,'r']];
+const COV_COLS=[['S. No.',5,'c'],['Name',17],['Designation',14],['Place of working',16],['Own area',16],['Area (km²)',8,'r'],['Patrolled (km²)',8,'r'],['Percentage',9,'r'],['Reports used',7,'r']];
+const km=m=>(m/1000).toFixed(2);
+const numbered=a=>a.map((r,i)=>[i+1,...r]);
+const sum=(a,k)=>a.reduce((n,x)=>n+x[k],0);
+// foot: [cells the word Total spans, then the remaining cells]
+const staffSec=(h,S)=>({h,cols:STAFF_COLS,rows:numbered(S.map(s=>[s.name,s.desig,s.place,s.emp,s.cadre,s.days,s.pings,s.first,s.last,km(s.dist),s.ranges,s.beats])),foot:S.length>1?[6,sum(S,'days'),sum(S,'pings'),'','',km(sum(S,'dist')),'','']:null});
+const groupSec=(h,t,S,k)=>{const G=groupRows(S,k);return{h,cols:groupCols(t),rows:numbered(G.map(g=>[g.k,g.staff,g.pings,g.days,km(g.dist)])),foot:G.length>1?[2,sum(G,'staff'),sum(G,'pings'),sum(G,'days'),km(sum(G,'dist'))]:null}};
 function buildReport(R){
- const t=$('rType').value;let S=staffStats(R);
- const fromTo=t==='coverage'?covPeriod():(F.from||F.to)?`${F.from||'start'} to ${F.to||'today'}`:'all dates';
- const sections=[];let title;
- if(t==='summary'){title='Staff tracking summary';
-  sections.push({h:'By employment type',cols:['Employment type','Staff','Pings','Staff-days reported','Distance'],rows:groupRows(S,'emp').map(g=>[g.k,g.staff,g.pings,g.days,fmtKm(g.dist)])});
-  sections.push({h:'By cadre',cols:['Cadre','Staff','Pings','Staff-days reported','Distance'],rows:groupRows(S,'cadre').map(g=>[g.k,g.staff,g.pings,g.days,fmtKm(g.dist)])});
-  sections.push({h:'Staff-wise',cols:STAFF_COLS,rows:S.map(staffRow)});}
- else if(t==='cadre'){title='Cadre-wise staff report';
-  groupRows(S,'cadre').forEach(g=>sections.push({h:`${g.k} (${g.staff} staff, ${g.pings} ping${g.pings===1?'':'s'})`,cols:STAFF_COLS,rows:S.filter(s=>s.cadre===g.k).map(staffRow)}));}
- else if(t==='coverage'){title='Patrol coverage report';const last={};R.forEach(r=>last[r.name]=r);
-  sections.push({h:`Patrolled share of own beat, section or range (${covW} m counted on each side of the track)`,cols:['Name','Designation','Place of working','Own area','Area','Patrolled','Percentage','Reports used'],rows:covRows(Object.keys(last),last,rows()).map(({name,p,c})=>[name,tc(p.desig),p.place||'–'].concat(c?[c.label,c.area.toFixed(2)+' km²',c.done.toFixed(2)+' km²',fmtPct(c.pct),c.pings]:[noArea(p),'–','–','–','–']))});}
- else{title=t+' staff report';S=S.filter(s=>s.emp===t);sections.push({h:`${t} staff (${S.length})`,cols:STAFF_COLS,rows:S.map(staffRow)});}
- const extra=['staff','desig','emp','cadre','status','range','section','beat'].filter(k=>F[k]).map(k=>`${k==='desig'?'designation':k==='emp'?'employment':k}: ${F[k]}`).join(', ');
- return{title,sub:`Period: ${fromTo}${extra?' · Filters: '+extra:''} · Generated ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST`,sections};
+ const t=$('rType').value,S=staffStats(R),dmy=v=>v.split('-').reverse().join('-');
+ // With no dates chosen, the dates of the first and last record are named.
+ const from=F.from||(R.length?R[0].iso:''),to=F.to||(F.from?isoIST(Date.now()):R.length?R[R.length-1].iso:'');
+ let period=!from&&!to?'No records':from===to?dmy(from):`${from?dmy(from):'Start'} to ${dmy(to)}`;
+ let sections,title;
+ if(t==='summary'){title='Staff Tracking Summary';
+  sections=[groupSec('1. By employment type','Employment type',S,'emp'),groupSec('2. By cadre','Cadre',S,'cadre'),staffSec('3. Staff-wise details',S)];}
+ else if(t==='cadre'){title='Cadre-wise Staff Report';
+  sections=groupRows(S,'cadre').map((g,i)=>staffSec(`${i+1}. Cadre: ${g.k} (${g.staff} staff)`,S.filter(s=>s.cadre===g.k)));
+  if(!sections.length)sections=[staffSec('Staff-wise details',[])];}
+ else if(t==='coverage'){title='Patrol Coverage Report';if(!F.from&&!F.to)period=covDays().map(dmy).join(' to ');const last={};R.forEach(r=>last[r.name]=r);
+  sections=[{h:`Patrolled share of own beat, section or range (${covW} m counted on each side of the track)`,cols:COV_COLS,rows:numbered(covRows(Object.keys(last),last,rows()).map(({name,p,c})=>[name,tc(p.desig),p.place||'–'].concat(c?[c.label,c.area.toFixed(2),c.done.toFixed(2),fmtPct(c.pct),c.pings]:[noArea(p),'–','–','–','–'])))}];}
+ else{title=t+' Staff Report';const Q=S.filter(s=>s.emp===t);sections=[staffSec(`${t} staff (${Q.length})`,Q)];}
+ const extra=['staff','desig','emp','cadre','status','range','section','beat'].filter(k=>F[k]).map(k=>`${k==='desig'?'Designation':k==='emp'?'Employment':tc(k)}: ${k==='status'?$('fStatus').selectedOptions[0].text:F[k]}`).join(', ');
+ const now=new Date(Date.now()+19800000).toISOString();
+ return{title,meta:[['Period',period],...(extra?[['Filters',extra]]:[]),['Generated on',`${dmy(now.slice(0,10))} ${now.slice(11,16)} IST`]],sections};
 }
 let repKey='';
 function renderReport(R){
  // Rebuilt only when the records, the filters or the day change. A status filter changes with time, so it always rebuilds.
  const k=[version,Object.values(F).join('|'),$('rType').value,covW,isoIST(Date.now())].join('~');if(k===repKey&&!F.status)return;repKey=k;
- const rep=buildReport(R);$('rSub').textContent=rep.title+' · '+rep.sub;
- $('rBody').innerHTML=rep.sections.map(sec=>`<h3 style="font-size:16px;margin:14px 0 6px">${esc(sec.h)}</h3><div class="scroll"><table class="stack"><thead><tr>${sec.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${sec.rows.length?sec.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${sec.cols.length}">No staff for this selection.</td></tr>`}</tbody></table></div>`).join('');
+ const rep=buildReport(R);$('rTitle').textContent=rep.title;
+ $('rMeta').innerHTML=rep.meta.map(([k,v])=>`<div><dt>${esc(k)}:</dt><dd>${esc(v)}</dd></div>`).join('');
+ // Range and beat names are kept whole: a line breaks only between two names.
+ const cell=v=>Array.isArray(v)?v.map((x,i)=>`<span class="nb">${esc(x)}${i<v.length-1?',':''}</span>`).join(' ')||'–':esc(v);
+ $('rBody').innerHTML=rep.sections.map(({h,cols,rows,foot})=>{const al=i=>cols[i][2]?` class="${cols[i][2]}"`:'';
+  return `<h4>${esc(h)}</h4><div class="scroll"><table class="rep stack" style="--w:${cols.length*96}px"><colgroup>${cols.map(c=>`<col style="width:${c[1]}%">`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th scope="col">${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map((v,i)=>`<td${al(i)}>${cell(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}">No staff for this selection.</td></tr>`}</tbody>${foot?`<tfoot><tr><td colspan="${foot[0]}">Total</td>${foot.slice(1).map((v,i)=>`<td${al(foot[0]+i)}>${esc(v)}</td>`).join('')}</tr></tfoot>`:''}</table></div>`}).join('');
  const unset=staffStats(R).filter(s=>s.emp==='Not set'||s.cadre==='Not set').length;
  $('rMsg').textContent=unset?`${unset} staff ${unset===1?'member has':'members have'} no employment type or cadre yet. Fill them in the "Staff details" tab of the Google Sheet.`:'';}
 function loadScript(src){return new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('load'));document.head.appendChild(e)})}
@@ -624,14 +663,31 @@ async function downloadPDF(){
   const rep=buildReport(applyF(rows(),statusOf));
   const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const W=doc.internal.pageSize.getWidth();
   const imgs=document.querySelectorAll('header .logo img');const a=imgs[0]&&imgPNG(imgs[0]),b=imgs[1]&&imgPNG(imgs[1]);
-  if(a)doc.addImage(a,'PNG',12,8,18,18);if(b)doc.addImage(b,'PNG',W-30,8,18,18);
-  doc.setFontSize(15);doc.setFont(undefined,'bold');doc.text('Amrabad Tiger Reserve · Government of Telangana',W/2,14,{align:'center'});
-  doc.setFontSize(12);doc.text(rep.title,W/2,21,{align:'center'});doc.setFont(undefined,'normal');doc.setFontSize(8.5);doc.text(doc.splitTextToSize(rep.sub,W-70),W/2,27,{align:'center'});
-  let y=36;
-  rep.sections.forEach(sec=>{doc.setFontSize(11);doc.setFont(undefined,'bold');if(y>180){doc.addPage();y=16}doc.text(sec.h,12,y);doc.setFont(undefined,'normal');
-   doc.autoTable({startY:y+2,head:[sec.cols],body:sec.rows.length?sec.rows.map(r=>r.map(String)):[['No staff for this selection.']],styles:{fontSize:8,cellPadding:1.6},headStyles:{fillColor:[11,61,74]},margin:{left:12,right:12}});
+  const M=12,TEAL=[11,61,74],mid=(t,y,size,bold)=>{doc.setFontSize(size);doc.setFont('helvetica',bold?'bold':'normal');doc.text(t,W/2,y,{align:'center'})};
+  if(a)doc.addImage(a,'PNG',M,8,20,20);if(b)doc.addImage(b,'PNG',W-M-20,8,20,20);
+  mid('Government of Telangana',12,10);doc.setTextColor(...TEAL);mid('AMRABAD TIGER RESERVE',19,16,true);doc.setTextColor(0);mid('Employee Live Tracker',25,10);
+  doc.setDrawColor(...TEAL);doc.setLineWidth(.7);doc.line(M,30.5,W-M,30.5);doc.setLineWidth(.2);doc.line(M,31.7,W-M,31.7);
+  mid(rep.title,39,13,true);
+  doc.setFontSize(9);doc.setFont('helvetica','normal');
+  let y=46;const line=([k,v])=>`${k}: ${v}`,filt=rep.meta.find(m=>m[0]==='Filters');
+  doc.text(line(rep.meta[0]),M,y);doc.text(line(rep.meta[rep.meta.length-1]),W-M,y,{align:'right'});
+  if(filt){const l=doc.splitTextToSize(line(filt),W-2*M);doc.text(l,M,y+5);y+=5+(l.length-1)*4}
+  y+=9;
+  // Names are joined with fixed spaces, so a line breaks only between two names.
+  const txt=v=>Array.isArray(v)?v.map(x=>x.replace(/ /g,'\u00a0')).join(', ')||'–':String(v),AL={c:'center',r:'right'};
+  rep.sections.forEach(({h,cols,rows,foot})=>{if(y>175){doc.addPage();y=16}
+   doc.setFontSize(10.5);doc.setFont('helvetica','bold');doc.text(h,M,y);
+   const halign=i=>AL[cols[i][2]]||'left';
+   doc.autoTable({startY:y+2.5,head:[cols.map(c=>c[0])],
+    body:rows.length?rows.map(r=>r.map(txt)):[[{content:'No staff for this selection.',colSpan:cols.length,styles:{halign:'left'}}]],
+    foot:foot?[[{content:'Total',colSpan:foot[0]},...foot.slice(1).map((v,i)=>({content:String(v),styles:{halign:halign(foot[0]+i)}}))]]:[],showFoot:'lastPage',
+    theme:'grid',rowPageBreak:'avoid',margin:{left:M,right:M,top:14,bottom:16},
+    styles:{font:'helvetica',fontSize:8,cellPadding:1.6,valign:'middle',textColor:[16,34,42],lineColor:[159,176,182],lineWidth:.15},
+    headStyles:{fillColor:TEAL,textColor:255,halign:'center',fontStyle:'bold'},alternateRowStyles:{fillColor:[245,248,249]},footStyles:{fillColor:[230,237,239],textColor:[16,34,42],fontStyle:'bold'},
+    columnStyles:Object.fromEntries(cols.map((c,i)=>[i,{cellWidth:(W-2*M)*c[1]/100,halign:halign(i)}]))});
    y=doc.lastAutoTable.finalY+10});
-  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.text(`Page ${i} of ${n}`,W-12,200,{align:'right'})}
+  const n=doc.getNumberOfPages(),H=doc.internal.pageSize.getHeight();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(...TEAL);doc.setLineWidth(.2);doc.line(M,H-11,W-M,H-11);doc.setFontSize(8);doc.setFont('helvetica','normal');doc.text(`Amrabad Tiger Reserve · ${rep.title}`,M,H-7);doc.text(`Page ${i} of ${n}`,W-M,H-7,{align:'right'})}
   const name=`ATR_${rep.title.replace(/[^A-Za-z]+/g,'_')}_${isoIST(Date.now())}.pdf`;
   try{doc.save(name)}catch(e){throw new Error('save')}
   $('rMsg').textContent='PDF downloaded: '+name;
@@ -671,6 +727,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mapPanel').class
 $('q').addEventListener('input',()=>render());
 $('rType').addEventListener('change',()=>render());
 $('rPdf').addEventListener('click',downloadPDF);
+['lhA','lhB'].forEach((id,i)=>{const im=document.querySelectorAll('header .logo img')[i];if(im)$(id).append(im.cloneNode())});
 $('cvW').addEventListener('change',()=>{covW=+$('cvW').value;render()});
 $('log').addEventListener('click',e=>{const b=e.target.closest('button.show');if(!b||!map)return;const it=logList[+b.dataset.i];if(!it)return;const r=it.r,w=it.w;
  if(!inSpan(r)){mapDay=r.date;fitted=true;render()}
