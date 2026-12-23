@@ -286,8 +286,8 @@ function placeLabel(p){
  if(p.division)return add(p.division,'Division',/division$/i);
  return p.place||'';
 }
-// Places typed one way in the employee database and another way in the beat boundaries.
-const BEAT_ALIAS={chintapallysi:'chinapallysi',nallachelamala:'nallachelumula',kasarajupalli:'kasarajupally',budevipaya:'bhudevipaya',tunikinuthala:'thukinuthala',gangadevi:'gangadevigutta',cherkur:'cherkuru',mallanagattu:'mallannagattu',kakunutithanda:'kakunithanda'};
+// Old beat spellings that may still be in saved records; the boundaries use the area statement names.
+const BEAT_ALIAS={chinapallysi:'chintapallysi',nallachelumula:'nallachelamala',kasarajupally:'kasarajupalli',bhudevipaya:'budevipaya',thukinuthala:'tunikinuthala',gangadevigutta:'gangadevi',cherkuru:'cherkur',mallannagattu:'mallanagattu',kakunithanda:'kakunutithanda',ramaterdhampaya:'ramateerdham'};
 // Person in the employee database: by ID when the phone sent one, else name + designation, else a name that occurs once.
 const profCache=new Map();
 function profile(name,desig,dev){
