@@ -315,6 +315,9 @@ const BEAT_ALIAS={chinapallysi:'chintapallysi',nallachelumula:'nallachelamala',k
 // Person in the employee database: by ID when the phone sent one, else name + designation, else a name that occurs once.
 // The database has no separate cadre column: the cadre is its Designation, the employment type its Category.
 const empType=v=>{v=String(v||'').trim();return /^out/i.test(v)?'Outsourcing':/^reg/i.test(v)?'Regular':tc(v)};
+// Short names saved by phones, matched to the employee database name. The designation must match too, so another person with the same short name stays separate.
+const NAME_ALIAS=[{name:'basha',desig:/^gisanaly/,to:'Shaik Mahaboob Basha'}];
+const fullName=(name,desig)=>{const a=NAME_ALIAS.find(x=>x.name===nameKey(name)&&x.desig.test(key(desig)));return a?a.to:name};
 const profCache=new Map();
 function profile(name,desig,dev){
  const ck=name+'|'+desig+'|'+dev;if(profCache.has(ck))return profCache.get(ck);
@@ -489,7 +492,7 @@ function parseRows(list){
  if(c.n<0)return[];
  // Rows whose name or designation is "admin" are test entries and are ignored.
  const isAdmin=v=>String(v||'').trim().toLowerCase()==='admin';
- return list.filter(r=>r&&r[c.n]&&!isAdmin(r[c.n])&&!isAdmin(r[c.d])).map(r=>({name:String(r[c.n]).trim(),desig0:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),ts:toTs(r[c.dt],r[c.t])})).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).map(r=>{r.iso=isoIST(r.ts);return r});
+ return list.filter(r=>r&&r[c.n]&&!isAdmin(r[c.n])&&!isAdmin(r[c.d])).map(r=>({name:fullName(String(r[c.n]).trim(),r[c.d]),desig0:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),ts:toTs(r[c.dt],r[c.t])})).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).map(r=>{r.iso=isoIST(r.ts);return r});
 }
 function rows(){
  if(!dirty)return rowsOut;
