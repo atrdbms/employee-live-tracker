@@ -290,8 +290,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 const SHEET='1Tuu20MIC279drwWkGVW9ECoIPZTGixJMeKCjUt0Femk';
 const SERVER='Google Sheets';
 let LOG=[],DET=[];
-// Staff details tab: Name -> employment type and cadre
-function details(){const m={};const h=(DET[0]||[]).map(x=>String(x).toLowerCase());const n=h.findIndex(x=>x.startsWith('name')),e=h.findIndex(x=>x.startsWith('employ')),c=h.findIndex(x=>x.startsWith('cadre'));if(n<0)return m;DET.slice(1).forEach(r=>{const k=String(r[n]||'').trim().toLowerCase();if(!k)return;const et=String(r[e]||'').trim();m[k]={emp:/^out/i.test(et)?'Outsourcing':/^reg/i.test(et)?'Regular':(et?tc(et):''),cadre:tc(String(r[c]||'').trim())}});return m}
+// Staff details tab: Name -> employment type and cadre, for people who are not in the employee database
+function details(){const m={};const h=(DET[0]||[]).map(x=>String(x).toLowerCase());const n=h.findIndex(x=>x.startsWith('name')),e=h.findIndex(x=>x.startsWith('employ')),c=h.findIndex(x=>x.startsWith('cadre'));if(n<0)return m;DET.slice(1).forEach(r=>{const k=String(r[n]||'').trim().toLowerCase();if(!k)return;const et=String(r[e]||'').trim();m[k]={emp:empType(et),cadre:tc(String(r[c]||'').trim())}});return m}
 
 // ---------- employee database (read only): name, designation, place of working, photo ----------
 const EMP_API='https://script.google.com/macros/s/AKfycbw3xHR9jK7GEPl8d8IukYI5m5ASLoobvt5cJjzC7c4z8kGtw1INGqSK2eGsr4KZs9kMug/exec';
@@ -313,6 +313,8 @@ function placeLabel(p){
 // Old beat spellings that may still be in saved records; the boundaries use the area statement names.
 const BEAT_ALIAS={chinapallysi:'chintapallysi',nallachelumula:'nallachelamala',kasarajupally:'kasarajupalli',bhudevipaya:'budevipaya',thukinuthala:'tunikinuthala',gangadevigutta:'gangadevi',cherkuru:'cherkur',mallannagattu:'mallanagattu',kakunithanda:'kakunutithanda',ramaterdhampaya:'ramateerdham'};
 // Person in the employee database: by ID when the phone sent one, else name + designation, else a name that occurs once.
+// The database has no separate cadre column: the cadre is its Designation, the employment type its Category.
+const empType=v=>{v=String(v||'').trim();return /^out/i.test(v)?'Outsourcing':/^reg/i.test(v)?'Regular':tc(v)};
 const profCache=new Map();
 function profile(name,desig,dev){
  const ck=name+'|'+desig+'|'+dev;if(profCache.has(ck))return profCache.get(ck);
@@ -320,7 +322,7 @@ function profile(name,desig,dev){
  const same=nk?DIR.filter(e=>nameKey(e.name)===nk):[];
  const db=(st&&st.empId&&same.find(e=>e.id===st.empId))||(l=>l.length===1?l[0]:null)(same.filter(e=>key(e.desig)===dk))||(same.length===1?same[0]:null);
  const src=db&&placeLabel(db)?db:st;   // the database wins, so a transfer entered there shows here
- const p={desig:db&&db.desig||desig,photo:photoUrl(db&&db.photo),place:src?(src===st?st.place:placeLabel(src)):'',range:src&&src.range||'',section:src&&src.section||'',beat:src&&src.beat||''};
+ const p={emp:empType(db&&db.category),cadre:tc(db&&db.desig),desig:db&&db.desig||desig,photo:photoUrl(db&&db.photo),place:src?(src===st?st.place:placeLabel(src)):'',range:src&&src.range||'',section:src&&src.section||'',beat:src&&src.beat||''};
  profCache.set(ck,p);return p;
 }
 const avatar=(name,photo)=>`<span class="ph">${photo?`<img src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-i="${esc(name.charAt(0).toUpperCase())}">`:esc(name.charAt(0).toUpperCase())}</span>`;
@@ -336,7 +338,7 @@ async function dirOnce(){
  let list=null;
  try{const r=await fetch(EMP_API+'?action=getDirectory');const d=await r.json();if(d.ok&&d.data&&Array.isArray(d.data.employees))list=d.data.employees}catch(e){}
  // Data service not yet updated: ask Google for these columns only (no mobile or EPF numbers).
- if(!list)try{list=(await gvizRows(EMP_SHEET,'employee data','select A,C,D,E,I,J,K,L,M,N')).map(c=>({id:c[0],name:c[1],desig:c[2],place:c[3],division:c[4],range:c[5],section:c[6],beat:c[7],basecamp:c[8],photo:c[9]}))}catch(e){}
+ if(!list)try{list=(await gvizRows(EMP_SHEET,'employee data','select A,C,D,E,I,J,K,L,M,N,B')).map(c=>({id:c[0],name:c[1],desig:c[2],place:c[3],division:c[4],range:c[5],section:c[6],beat:c[7],basecamp:c[8],photo:c[9],category:c[10]}))}catch(e){}
  if(list){DIR=list.filter(e=>e.name);profCache.clear();touch();render()}
 }
 async function staffOnce(){
@@ -492,7 +494,7 @@ function parseRows(list){
 function rows(){
  if(!dirty)return rowsOut;
  const D=details();
- RAW.forEach(r=>{const d=D[r.name.toLowerCase()]||{};r.emp=d.emp||'Not set';r.cadre=d.cadre||'Not set';r.prof=profile(r.name,r.desig0,r.dev);r.desig=tc(r.prof.desig)});
+ RAW.forEach(r=>{const d=D[r.name.toLowerCase()]||{};r.prof=profile(r.name,r.desig0,r.dev);r.emp=r.prof.emp||d.emp||'Not set';r.cadre=r.prof.cadre||d.cadre||'Not set';r.desig=tc(r.prof.desig)});
  rowsOut=RAW.slice().sort((a,b)=>a.ts-b.ts);byName=group(rowsOut);dirty=false;
  return rowsOut;
 }
@@ -507,7 +509,7 @@ const geoNames=(k,f)=>GEO[k]?GEO[k].features.map(x=>x.properties).filter(f||(()=
 function filterOptions(A){
  opts('fStaff',uniq(A.map(r=>r.name)),F.staff,'All staff');
  opts('fEmp',uniq(['Regular','Outsourcing'].concat(A.map(r=>r.emp))),F.emp,'All types');
- opts('fCadre',uniq(A.map(r=>r.cadre)),F.cadre,'All cadres');
+ opts('fCadre',uniq(DIR.map(e=>tc(e.desig)).concat(A.map(r=>r.cadre))),F.cadre,'All cadres');
  opts('fDesig',uniq(A.map(r=>r.desig)),F.desig,'All designations');
  opts('fRange',uniq(geoNames('range').map(p=>p.RANGE).concat(GEO.range?[]:A.map(r=>where(r).range))),F.range,'All ranges');
  opts('fSection',uniq(geoNames('section',p=>!F.range||p.RANGE===F.range).map(p=>p.SECTION).concat(F.range||!GEO.section?A.filter(r=>!F.range||where(r).range===F.range).map(r=>where(r).section):[])),F.section,'All sections');
@@ -651,7 +653,7 @@ function renderReport(R){
  $('rBody').innerHTML=rep.sections.map(({h,cols,rows,foot})=>{const al=i=>cols[i][2]?` class="${cols[i][2]}"`:'';
   return `<h4>${esc(h)}</h4><div class="scroll"><table class="rep stack" style="--w:${cols.length*96}px"><colgroup>${cols.map(c=>`<col style="width:${c[1]}%">`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th scope="col">${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map((v,i)=>`<td${al(i)}>${cell(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}">No staff for this selection.</td></tr>`}</tbody>${foot?`<tfoot><tr><td colspan="${foot[0]}">Total</td>${foot.slice(1).map((v,i)=>`<td${al(foot[0]+i)}>${esc(v)}</td>`).join('')}</tr></tfoot>`:''}</table></div>`}).join('');
  const unset=staffStats(R).filter(s=>s.emp==='Not set'||s.cadre==='Not set').length;
- $('rMsg').textContent=unset?`${unset} staff ${unset===1?'member has':'members have'} no employment type or cadre yet. Fill them in the "Staff details" tab of the Google Sheet.`:'';}
+ $('rMsg').textContent=unset?`${unset} staff ${unset===1?'member has':'members have'} no employment type or cadre, because the name is not in the Employee Database. Add the person there, or choose the name from the list in the ATR-DBMS app.`:'';}
 function loadScript(src){return new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('load'));document.head.appendChild(e)})}
 function imgPNG(img){try{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);return c.toDataURL('image/png')}catch(e){return null}}
 async function downloadPDF(){
