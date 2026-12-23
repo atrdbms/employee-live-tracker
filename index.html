@@ -269,7 +269,7 @@ let LOG=[],DET=[];
 function details(){const m={};const h=(DET[0]||[]).map(x=>String(x).toLowerCase());const n=h.findIndex(x=>x.startsWith('name')),e=h.findIndex(x=>x.startsWith('employ')),c=h.findIndex(x=>x.startsWith('cadre'));if(n<0)return m;DET.slice(1).forEach(r=>{const k=String(r[n]||'').trim().toLowerCase();if(!k)return;const et=String(r[e]||'').trim();m[k]={emp:/^out/i.test(et)?'Outsourcing':/^reg/i.test(et)?'Regular':(et?tc(et):''),cadre:tc(String(r[c]||'').trim())}});return m}
 
 // ---------- employee database (read only): name, designation, place of working, photo ----------
-const EMP_API='https://script.google.com/macros/s/AKfycby8YAvoszo-Txki_j2HECOnkXXS2OMLpCb5gTfSlklTheg0Y-5zPxi5pduXX4OPjJS8Eg/exec';
+const EMP_API='https://script.google.com/macros/s/AKfycbw3xHR9jK7GEPl8d8IukYI5m5ASLoobvt5cJjzC7c4z8kGtw1INGqSK2eGsr4KZs9kMug/exec';
 const EMP_SHEET='1tHgRWp41yk4ECGzmKRO0wG-FlKAvsSBQ5JXAGfz8a5A';
 let DIR=[],STAFF=[];
 const key=v=>String(v??'').toLowerCase().replace(/[^a-z0-9]/g,'');
