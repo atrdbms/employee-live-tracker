@@ -316,7 +316,7 @@ const BEAT_ALIAS={chinapallysi:'chintapallysi',nallachelumula:'nallachelamala',k
 // The database has no separate cadre column: the cadre is its Designation, the employment type its Category.
 const empType=v=>{v=String(v||'').trim();return /^out/i.test(v)?'Outsourcing':/^reg/i.test(v)?'Regular':tc(v)};
 // Short names saved by phones, matched to the employee database name. The designation must match too, so another person with the same short name stays separate.
-const NAME_ALIAS=[{name:'basha',desig:/^gisanaly/,to:'Shaik Mahaboob Basha'}];
+const NAME_ALIAS=[{name:'basha',desig:/^gisanaly/,to:'Shaik Mahaboob Basha'},{name:'drravikanthm',desig:/biologist/,to:'Dr M. Ravikanth'}];
 const fullName=(name,desig)=>{const a=NAME_ALIAS.find(x=>x.name===nameKey(name)&&x.desig.test(key(desig)));return a?a.to:name};
 const profCache=new Map();
 function profile(name,desig,dev){
