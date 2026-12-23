@@ -253,6 +253,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
      <tbody id="log"></tbody>
     </table>
    </div>
+   <button type="button" id="logMore" hidden>Show more entries</button>
    <p class="note" id="logNote"></p>
   </section>
  </div>
@@ -308,14 +309,14 @@ async function dirOnce(){
  try{const r=await fetch(EMP_API+'?action=getDirectory');const d=await r.json();if(d.ok&&d.data&&Array.isArray(d.data.employees))list=d.data.employees}catch(e){}
  // Data service not yet updated: ask Google for these columns only (no mobile or EPF numbers).
  if(!list)try{list=(await gvizRows(EMP_SHEET,'employee data','select A,C,D,E,I,J,K,L,M,N')).map(c=>({id:c[0],name:c[1],desig:c[2],place:c[3],division:c[4],range:c[5],section:c[6],beat:c[7],basecamp:c[8],photo:c[9]}))}catch(e){}
- if(list){DIR=list.filter(e=>e.name);profCache.clear();render()}
+ if(list){DIR=list.filter(e=>e.name);profCache.clear();touch();render()}
 }
 async function staffOnce(){
  try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Staff&headers=1&t=${Date.now()}`);if(!r.ok)return;
   const v=parseCSV(await r.text()),h=(v[0]||[]).map(key),ix=k=>h.indexOf(k),g=(x,k)=>ix(k)<0?'':String(x[ix(k)]||'').trim();
   if(ix('deviceid')<0)return;
   STAFF=v.slice(1).map(x=>({name:g(x,'name'),dev:g(x,'deviceid'),place:g(x,'placeofworking'),range:g(x,'range'),section:g(x,'section'),beat:g(x,'beat'),empId:g(x,'employeeidno')})).filter(x=>x.dev&&(x.place||x.empId));
-  profCache.clear();render()}catch(e){}
+  profCache.clear();touch();render()}catch(e){}
 }
 
 // ---------- patrol coverage: patrolled area / own beat, section or range ----------
@@ -350,22 +351,25 @@ function patrolled(g,pts,w){
  const hit=new Uint8Array(g.inA.length);let n=0;const xy=r=>[(r.lon-g.x0)*g.kx,(r.lat-g.y0)*g.ky];
  const strip=(a,b)=>{const c=g.c,dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;
   const i0=Math.max(0,Math.floor((Math.min(a[0],b[0])-w)/c)),i1=Math.min(g.nx-1,Math.floor((Math.max(a[0],b[0])+w)/c)),j0=Math.max(0,Math.floor((Math.min(a[1],b[1])-w)/c)),j1=Math.min(g.ny-1,Math.floor((Math.max(a[1],b[1])+w)/c));
-  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*g.nx+i;if(!g.inA[k]||hit[k])continue;const x=(i+.5)*c-a[0],y=(j+.5)*c-a[1],t=L2?Math.min(1,Math.max(0,(x*dx+y*dy)/L2)):0,ex=x-t*dx,ey=y-t*dy;if(ex*ex+ey*ey<=w*w){hit[k]=1;n++}}};
+  for(let j=j0;j<=j1;j++){const y=(j+.5)*c-a[1];
+   let u=0,v=1;if(dy){const m=(y-w)/dy,n=(y+w)/dy;u=Math.max(0,Math.min(m,n));v=Math.min(1,Math.max(m,n));if(u>v)continue}   // the part of the line within w of this row
+   const xa=a[0]+Math.min(u*dx,v*dx)-w,xb=a[0]+Math.max(u*dx,v*dx)+w,ia=Math.max(i0,Math.floor(xa/c)-1),ib=Math.min(i1,Math.floor(xb/c)+1);
+   for(let i=ia;i<=ib;i++){const k=j*g.nx+i;if(!g.inA[k]||hit[k])continue;const x=(i+.5)*c-a[0],t=L2?Math.min(1,Math.max(0,(x*dx+y*dy)/L2)):0,ex=x-t*dx,ey=y-t*dy;if(ex*ex+ey*ey<=w*w){hit[k]=1;n++}}}};
  pts.forEach((r,i)=>{const q=pts[i-1],a=xy(r);if(q&&r.ts-q.ts<=COV_GAP&&hav(q,r)<=COV_JOIN)strip(xy(q),a);else strip(a,a)});
  return n*g.c*g.c/1e6;
 }
 const covDays=()=>{const today=isoIST(Date.now());return F.from||F.to?[F.from,F.to||today]:[isoIST(Date.now()-(COV_DAYS-1)*864e5),today]};
 const covPeriod=()=>F.from||F.to?spanLabel():`last ${COV_DAYS} days`;
 const covCache=new Map();
-function coverage(name,p,A){
+function coverage(name,p){
  const a=ownArea(p);if(!a)return null;
- const [d0,d1]=covDays(),pts=A.filter(r=>r.name===name&&!(r.acc>COV_ACC)&&(!d0||isoIST(r.ts)>=d0)&&isoIST(r.ts)<=d1);
+ const [d0,d1]=covDays(),pts=(byName.get(name)||[]).filter(r=>!(r.acc>COV_ACC)&&(!d0||r.iso>=d0)&&r.iso<=d1);
  const ck=[name,a.id,covW,d0,d1,pts.length,pts.length?pts[pts.length-1].ts:0].join('|');
  if(!covCache.has(ck)){const g=gridOf(a),km2=patrolled(g,pts,covW);covCache.set(ck,{label:a.label,f:a.f,area:g.km2,done:km2,pct:g.n?km2/g.km2*100:0,pings:pts.length})}
  return covCache.get(ck);
 }
 const fmtPct=v=>(v>0&&v<.1?'under 0.1':v.toFixed(1))+'%';
-const covRows=(people,last,A)=>people.map(n=>({name:n,p:last[n].prof,c:coverage(n,last[n].prof,A)})).sort((x,y)=>(y.c?y.c.pct:-1)-(x.c?x.c.pct:-1)||x.name.localeCompare(y.name));
+const covRows=(people,last,A)=>people.map(n=>({name:n,p:last[n].prof,c:coverage(n,last[n].prof)})).sort((x,y)=>(y.c?y.c.pct:-1)-(x.c?x.c.pct:-1)||x.name.localeCompare(y.name));
 const noArea=p=>p.range?'Place not found in the boundaries':'No beat, section or range set';
 function drawCoverage(people,last,A){
  $('cvSub').textContent=`Period: ${covPeriod()}. Change it with From date and To date.`;
@@ -389,9 +393,19 @@ const LAYERS=[
  {k:'compartment',label:'Compartment',color:'#ffffff',w:1,on:false,name:p=>p.COMP_NEW}
 ];
 const GEO={};
-function inRing(x,y,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+// Each ring's edges are sorted into 64 latitude bands once, so a check looks only at the edges level with the point.
+const ringBands=new WeakMap(),BANDS=64;
+function bandsOf(r){
+ let b=ringBands.get(r);if(b)return b;
+ let y0=1e9,y1=-1e9;for(const p of r){y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+ b={y0,y1,k:BANDS/((y1-y0)||1),e:Array.from({length:BANDS+1},()=>[])};
+ for(let i=0,j=r.length-1;i<r.length;j=i++){const a=Math.min(r[i][1],r[j][1]),z=Math.max(r[i][1],r[j][1]);for(let q=Math.floor((a-y0)*b.k);q<=Math.floor((z-y0)*b.k)&&q<=BANDS;q++)b.e[q].push(r[i],r[j])}
+ ringBands.set(r,b);return b;
+}
+function inRing(x,y,r){const b=bandsOf(r);if(y<b.y0||y>b.y1)return false;const e=b.e[Math.floor((y-b.y0)*b.k)]||[];let c=false;for(let i=0;i<e.length;i+=2){const[xi,yi]=e[i],[xj,yj]=e[i+1];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
 function inPoly(x,y,p){if(!inRing(x,y,p[0]))return false;for(let i=1;i<p.length;i++)if(inRing(x,y,p[i]))return false;return true}
-function locate(lon,lat){const o={};for(const L of LAYERS){const fc=GEO[L.k];if(!fc)continue;for(const f of fc.features){const g=f.geometry;const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];if(polys.some(p=>inPoly(lon,lat,p))){o[L.k]=L.name(f.properties)||'';break}}}return o}
+function boxOf(g){const b=[1e9,1e9,-1e9,-1e9],go=c=>{if(typeof c[0]==='number'){b[0]=Math.min(b[0],c[0]);b[1]=Math.min(b[1],c[1]);b[2]=Math.max(b[2],c[0]);b[3]=Math.max(b[3],c[1])}else c.forEach(go)};go(g.coordinates||[]);return b}
+function locate(lon,lat){const o={};for(const L of LAYERS){const fc=GEO[L.k];if(!fc)continue;for(const f of fc.features){const b=f.box||(f.box=boxOf(f.geometry));if(lon<b[0]||lon>b[2]||lat<b[1]||lat>b[3])continue;const g=f.geometry;const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];if(polys.some(p=>inPoly(lon,lat,p))){o[L.k]=L.name(f.properties)||'';break}}}return o}
 const locCache=new Map();
 const where=r=>{const key=r.lon+','+r.lat;if(!locCache.has(key))locCache.set(key,locate(r.lon,r.lat));return locCache.get(key)};
 
@@ -430,20 +444,32 @@ async function loadLayers(){
    if(Ld.k==='range'&&map&&!fitted&&!rows().length)map.fitBounds(over.range.getBounds(),{animate:false})}
   catch(e){const cb=document.querySelector(`[data-k="${Ld.k}"]`);if(cb){cb.disabled=true;cb.parentElement.title='Layer file missing'}}
  }
- locCache.clear();render();
+ locCache.clear();touch();render();
 }
 
 // ---------- data ----------
-function rows(){
+// Parsed rows are kept, so a refresh parses only the new ones and a redraw parses none.
+let RAW=[],rowsOut=null,byName=new Map(),dirty=true;
+let version=0;
+const touch=()=>{dirty=true;version++};
+function parseRows(list){
  const h=(LOG[0]||[]).map(x=>String(x).toLowerCase().trim());
  const ix=k=>h.findIndex(x=>x.startsWith(k));
  const c={n:ix('name'),d:ix('desig'),dt:ix('date'),t:ix('time'),lo:ix('long'),la:ix('lat'),a:ix('acc'),dv:ix('device')};
  if(c.n<0)return[];
  // Rows whose name or designation is "admin" are test entries and are ignored.
- const D=details();
  const isAdmin=v=>String(v||'').trim().toLowerCase()==='admin';
- return LOG.slice(1).filter(r=>r&&r[c.n]&&!isAdmin(r[c.n])&&!isAdmin(r[c.d])).map(r=>({name:String(r[c.n]).trim(),desig:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),emp:(D[String(r[c.n]).trim().toLowerCase()]||{}).emp||'Not set',cadre:(D[String(r[c.n]).trim().toLowerCase()]||{}).cadre||'Not set',ts:toTs(r[c.dt],r[c.t])})).map(r=>{r.prof=profile(r.name,r.desig,r.dev);r.desig=tc(r.prof.desig);return r}).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).sort((a,b)=>a.ts-b.ts);
+ return list.filter(r=>r&&r[c.n]&&!isAdmin(r[c.n])&&!isAdmin(r[c.d])).map(r=>({name:String(r[c.n]).trim(),desig0:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),ts:toTs(r[c.dt],r[c.t])})).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).map(r=>{r.iso=isoIST(r.ts);return r});
 }
+function rows(){
+ if(!dirty)return rowsOut;
+ const D=details();
+ RAW.forEach(r=>{const d=D[r.name.toLowerCase()]||{};r.emp=d.emp||'Not set';r.cadre=d.cadre||'Not set';r.prof=profile(r.name,r.desig0,r.dev);r.desig=tc(r.prof.desig)});
+ rowsOut=RAW.slice().sort((a,b)=>a.ts-b.ts);byName=group(rowsOut);dirty=false;
+ return rowsOut;
+}
+const group=A=>{const m=new Map();A.forEach(r=>{const q=m.get(r.name);if(q)q.push(r);else m.set(r.name,[r])});return m};
+function statusOf(p){const q=byName.get(p),d=Date.now()-(q?q[q.length-1].ts:0);return d<9e5?'live':d<36e5?'idle':'off'}
 
 const F={from:'',to:'',staff:'',desig:'',emp:'',cadre:'',status:'',range:'',section:'',beat:''};
 const isoIST=ts=>new Date(ts+19800000).toISOString().slice(0,10);
@@ -455,17 +481,16 @@ function filterOptions(A){
  opts('fEmp',uniq(['Regular','Outsourcing'].concat(A.map(r=>r.emp))),F.emp,'All types');
  opts('fCadre',uniq(A.map(r=>r.cadre)),F.cadre,'All cadres');
  opts('fDesig',uniq(A.map(r=>r.desig)),F.desig,'All designations');
- opts('fRange',uniq(geoNames('range').map(p=>p.RANGE).concat(A.map(r=>where(r).range))),F.range,'All ranges');
- opts('fSection',uniq(geoNames('section',p=>!F.range||p.RANGE===F.range).map(p=>p.SECTION).concat(A.filter(r=>!F.range||where(r).range===F.range).map(r=>where(r).section))),F.section,'All sections');
- opts('fBeat',uniq(geoNames('beat',p=>(!F.range||p.RANGE===F.range)&&(!F.section||p.SECTION===F.section)).map(p=>p.BEAT).concat(A.filter(r=>(!F.range||where(r).range===F.range)&&(!F.section||where(r).section===F.section)).map(r=>where(r).beat))),F.beat,'All beats');
+ opts('fRange',uniq(geoNames('range').map(p=>p.RANGE).concat(GEO.range?[]:A.map(r=>where(r).range))),F.range,'All ranges');
+ opts('fSection',uniq(geoNames('section',p=>!F.range||p.RANGE===F.range).map(p=>p.SECTION).concat(F.range||!GEO.section?A.filter(r=>!F.range||where(r).range===F.range).map(r=>where(r).section):[])),F.section,'All sections');
+ opts('fBeat',uniq(geoNames('beat',p=>(!F.range||p.RANGE===F.range)&&(!F.section||p.SECTION===F.section)).map(p=>p.BEAT).concat(F.range||F.section||!GEO.beat?A.filter(r=>(!F.range||where(r).range===F.range)&&(!F.section||where(r).section===F.section)).map(r=>where(r).beat):[])),F.beat,'All beats');
  $('fStatus').value=F.status;$('fFrom').value=F.from;$('fTo').value=F.to;
 }
-function applyF(A,status){return A.filter(r=>{const w=where(r);const di=isoIST(r.ts);return(!F.from||di>=F.from)&&(!F.to||di<=F.to)&&(!F.staff||r.name===F.staff)&&(!F.desig||r.desig===F.desig)&&(!F.emp||r.emp===F.emp)&&(!F.cadre||r.cadre===F.cadre)&&(!F.range||w.range===F.range)&&(!F.section||w.section===F.section)&&(!F.beat||w.beat===F.beat)&&(!F.status||status(r.name)===F.status)})}
+function applyF(A,status){return A.filter(r=>{const w=F.range||F.section||F.beat?where(r):{},di=r.iso;return(!F.from||di>=F.from)&&(!F.to||di<=F.to)&&(!F.staff||r.name===F.staff)&&(!F.desig||r.desig===F.desig)&&(!F.emp||r.emp===F.emp)&&(!F.cadre||r.cadre===F.cadre)&&(!F.range||w.range===F.range)&&(!F.section||w.section===F.section)&&(!F.beat||w.beat===F.beat)&&(!F.status||status(r.name)===F.status)})}
 function render(){
  const A=rows(),now=Date.now();
  const allPeople=[...new Set(A.map(r=>r.name))];
- const lastAll={};A.forEach(r=>lastAll[r.name]=r);
- const status=p=>{const d=now-lastAll[p].ts;return d<9e5?'live':d<36e5?'idle':'off'};
+ const status=statusOf;
  filterOptions(A);
  const R=applyF(A,status);
  const people=[...new Set(R.map(r=>r.name))];
@@ -481,7 +506,7 @@ function render(){
  if(!ranged()&&!dates.includes(mapDay))mapDay=dates[0]||'';
  $('mFrom').value=F.from;$('mTo').value=F.to;
  if(sel&&!people.includes(sel))sel=null;
- $('staff').innerHTML=people.length?people.map(p=>{const r=last[p],s=status(p),w=where(r),cv=coverage(p,r.prof,A);return `<button class="st" type="button" data-p="${esc(p)}" aria-pressed="${sel===p}"><span class="dot ${s}"></span><span class="who">${avatar(p,r.prof.photo)}<span><span class="nm">${esc(p)}</span><br><span class="ds">${esc(r.desig)}${r.prof.place?'<br>Place of working: '+esc(r.prof.place):''}${w.beat||w.range?'<br>Now in: '+esc([w.beat&&w.beat+' beat',w.range&&w.range+' range'].filter(Boolean).join(', ')):''}</span>${cv?`<br><span class="cov">Patrolled ${fmtPct(cv.pct)} of ${esc(cv.label)}</span>`:''}</span></span><span class="ago">${esc(ago(now-r.ts))}<br>${esc(r.time.slice(0,5))}</span></button>`}).join(''):`<p class="note">${A.length?'No staff match these filters.':'No staff have reported yet. Waiting for the sheet…'}</p>`;
+ $('staff').innerHTML=people.length?people.map(p=>{const r=last[p],s=status(p),w=where(r),cv=coverage(p,r.prof);return `<button class="st" type="button" data-p="${esc(p)}" aria-pressed="${sel===p}"><span class="dot ${s}"></span><span class="who">${avatar(p,r.prof.photo)}<span><span class="nm">${esc(p)}</span><br><span class="ds">${esc(r.desig)}${r.prof.place?'<br>Place of working: '+esc(r.prof.place):''}${w.beat||w.range?'<br>Now in: '+esc([w.beat&&w.beat+' beat',w.range&&w.range+' range'].filter(Boolean).join(', ')):''}</span>${cv?`<br><span class="cov">Patrolled ${fmtPct(cv.pct)} of ${esc(cv.label)}</span>`:''}</span></span><span class="ago">${esc(ago(now-r.ts))}<br>${esc(r.time.slice(0,5))}</span></button>`}).join(''):`<p class="note">${A.length?'No staff match these filters.':'No staff have reported yet. Waiting for the sheet…'}</p>`;
  drawTrail(R,allPeople);
  drawCoverage(people,last,A);
  renderLog(R);
@@ -507,28 +532,33 @@ function drawCharts(R,allPeople){
  const hrs=Array(24).fill(0);D.forEach(r=>hrs[+r.time.slice(0,2)||0]++);
  const nowH=new Date(Date.now()+19800000).getUTCHours();
  colChart($('cHour'),hrs.map((_,i)=>String(i).padStart(2,'0')),hrs,i=>!ranged()&&mapDay===istDate(Date.now())&&i===nowH);
- const S=R.filter(r=>!sel||r.name===sel);const days=[...new Set(S.map(r=>r.date))].sort((a,b)=>toTs(a)-toTs(b)).slice(-14);
- colChart($('cDay'),days.map(d=>d.slice(0,5)),days.map(d=>S.filter(r=>r.date===d).length),i=>ranged()?true:days[i]===mapDay);
+ const perDay={};R.forEach(r=>{if(!sel||r.name===sel)perDay[r.date]=(perDay[r.date]||0)+1});const days=Object.keys(perDay).sort((a,b)=>toTs(a)-toTs(b)).slice(-14);
+ colChart($('cDay'),days.map(d=>d.slice(0,5)),days.map(d=>perDay[d]),i=>ranged()?true:days[i]===mapDay);
  const byR={};D.forEach(r=>{const k=where(r).range||'Outside boundaries';byR[k]=(byR[k]||0)+1});
  barRows($('cRange'),Object.entries(byR).sort((a,b)=>b[1]-a[1]),v=>v+(v===1?' ping':' pings'));
- const dist=[];allPeople.forEach(p=>{const q=R.filter(r=>inSpan(r)&&r.name===p);if(!q.length)return;let d=0;for(let j=1;j<q.length;j++)if(q[j].date===q[j-1].date)d+=hav(q[j-1],q[j]);dist.push([p,d])});
+ const dist=[],spanBy=group(R.filter(inSpan));allPeople.forEach(p=>{const q=spanBy.get(p);if(!q)return;let d=0;for(let j=1;j<q.length;j++)if(q[j].date===q[j-1].date)d+=hav(q[j-1],q[j]);dist.push([p,d])});
  barRows($('cDist'),dist.sort((a,b)=>b[1]-a[1]),v=>v>=1000?(v/1000).toFixed(2)+' km':Math.round(v)+' m');
 }
 
+const MAX_DOTS=8000;   // about 250 staff x 24 hourly reports, with room to spare
+let trailKey='';
 function drawTrail(R,people){
- if(!map)return;trail.clearLayers();
+ if(!map)return;
+ // Redrawn only when something shown has changed, which also keeps an open popup open.
+ const tk=[version,Object.values(F).join('|'),sel,mapDay,fitted].join('~');if(tk===trailKey&&!F.status)return;
+ trail.clearLayers();
  const day=spanLabel();
  const pts=R.filter(r=>inSpan(r)&&(!sel||r.name===sel));
  $('mapTitle').textContent='Field map'+(sel?' · '+sel:' · all staff');
  if(!pts.length){$('figNote').textContent='';return}
  const own=sel&&ownArea(pts[pts.length-1].prof);
  if(own)L.geoJSON({type:'FeatureCollection',features:own.f},{style:{color:'#e0b12c',weight:3,fill:true,fillColor:'#e0b12c',fillOpacity:.12},interactive:false}).addTo(trail);
- let dist=0;
+ let dist=0;const ptsBy=group(pts),many=pts.length>MAX_DOTS;
  people.forEach((p,i)=>{
-  const q=pts.filter(r=>r.name===p);if(!q.length)return;const col=COLORS[i%COLORS.length];
+  const q=ptsBy.get(p);if(!q)return;const col=COLORS[i%COLORS.length];
   for(let j=1;j<q.length;j++)if(q[j].date===q[j-1].date)dist+=hav(q[j-1],q[j]);
   L.polyline(q.map(r=>[r.lat,r.lon]),{color:col,weight:3,opacity:.9,dashArray:'6 5'}).addTo(trail);
-  q.forEach((r,j)=>{const last=j===q.length-1,w=where(r);
+  q.forEach((r,j)=>{const last=j===q.length-1;if(many&&!last)return;const w=where(r);
    L.circle([r.lat,r.lon],{radius:r.acc||10,color:col,weight:1,fillOpacity:.12,interactive:false}).addTo(trail);
    const m=L.circleMarker([r.lat,r.lon],{radius:last?9:5,color:last?'#fff':col,weight:2,fillColor:col,fillOpacity:1}).addTo(trail);
    m.bindPopup(`${avatar(r.name,r.prof.photo)}<strong>${esc(r.name)}</strong> · ${esc(r.desig)}<br>${r.prof.place?`<b>Works at</b> ${esc(r.prof.place)}<br>`:''}<b>Time</b> ${esc(r.date)} ${esc(r.time)}<br><b>Position</b> ${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}<br><b>Accuracy</b> ±${esc(r.acc)} m<br>`+['range','section','beat','compartment'].filter(k=>w[k]).map(k=>`<b>${tc(k)}</b> ${esc(w[k])}`).join('<br>'));
@@ -536,17 +566,20 @@ function drawTrail(R,people){
   });
  });
  if(!fitted){map.fitBounds(L.latLngBounds(pts.map(r=>[r.lat,r.lon])).pad(0.5),{maxZoom:16,animate:false});fitted=true}
- $('figNote').textContent=`${pts.length} position${pts.length===1?"":"s"} ${ranged()?'from':'on'} ${day}, about ${dist>=1000?(dist/1000).toFixed(2)+' km':Math.round(dist)+' m'} moved between reports. Shaded circles show GPS accuracy. Click a boundary or point for details.`;
+ $('figNote').textContent=`${pts.length} position${pts.length===1?"":"s"} ${ranged()?'from':'on'} ${day}, about ${dist>=1000?(dist/1000).toFixed(2)+' km':Math.round(dist)+' m'} moved between reports. ${many?'Too many to mark each one, so lines and latest positions are shown; choose one person or fewer days for every report. ':''}Shaded circles show GPS accuracy. Click a boundary or point for details.`;
+ trailKey=[version,Object.values(F).join('|'),sel,mapDay,fitted].join('~');
 }
 
-let logList=[],focusMk=null,mapDay='';
+const LOG_STEP=300;let logMax=LOG_STEP,logList=[],focusMk=null,mapDay='';
 // Map and day charts: the From/To range when set, otherwise the latest day with data.
 const ranged=()=>!!(F.from||F.to);
 const inSpan=r=>ranged()||r.date===mapDay;
 const spanLabel=()=>ranged()?(F.from&&F.to&&F.from===F.to?F.from.split('-').reverse().join('-'):`${F.from?F.from.split('-').reverse().join('-'):'start'} to ${F.to?F.to.split('-').reverse().join('-'):'today'}`):(mapDay||'No data');
 // ---------- reports ----------
 const fmtKm=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
-function staffStats(R){const by={};R.forEach(r=>{(by[r.name]=by[r.name]||[]).push(r)});
+let statsOf=null,statsOut=null;
+function staffStats(R){if(R===statsOf)return statsOut;statsOf=R;return statsOut=calcStats(R)}
+function calcStats(R){const by={};R.forEach(r=>{(by[r.name]=by[r.name]||[]).push(r)});
  return Object.entries(by).map(([n,q])=>{let d=0;for(let j=1;j<q.length;j++)if(q[j].date===q[j-1].date)d+=hav(q[j-1],q[j]);const ws=q.map(where);
   return{name:n,desig:q[q.length-1].desig,place:q[q.length-1].prof.place||'–',emp:q[0].emp,cadre:q[0].cadre,days:new Set(q.map(r=>r.date)).size,pings:q.length,first:q[0].date+' '+q[0].time.slice(0,5),last:q[q.length-1].date+' '+q[q.length-1].time.slice(0,5),dist:d,ranges:uniq(ws.map(w=>w.range)).join(', ')||'–',beats:uniq(ws.map(w=>w.beat)).join(', ')||'–'}}).sort((a,b)=>a.name.localeCompare(b.name))}
 function groupRows(S,key){const g={};S.forEach(s=>{const k=s[key];g[k]=g[k]||{k,staff:0,pings:0,days:0,dist:0};g[k].staff++;g[k].pings+=s.pings;g[k].days+=s.days;g[k].dist+=s.dist});return Object.values(g).sort((a,b)=>a.k.localeCompare(b.k))}
@@ -568,7 +601,11 @@ function buildReport(R){
  const extra=['staff','desig','emp','cadre','status','range','section','beat'].filter(k=>F[k]).map(k=>`${k==='desig'?'designation':k==='emp'?'employment':k}: ${F[k]}`).join(', ');
  return{title,sub:`Period: ${fromTo}${extra?' · Filters: '+extra:''} · Generated ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST`,sections};
 }
-function renderReport(R){const rep=buildReport(R);$('rSub').textContent=rep.title+' · '+rep.sub;
+let repKey='';
+function renderReport(R){
+ // Rebuilt only when the records, the filters or the day change. A status filter changes with time, so it always rebuilds.
+ const k=[version,Object.values(F).join('|'),$('rType').value,covW,isoIST(Date.now())].join('~');if(k===repKey&&!F.status)return;repKey=k;
+ const rep=buildReport(R);$('rSub').textContent=rep.title+' · '+rep.sub;
  $('rBody').innerHTML=rep.sections.map(sec=>`<h3 style="font-size:16px;margin:14px 0 6px">${esc(sec.h)}</h3><div class="scroll"><table class="stack"><thead><tr>${sec.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${sec.rows.length?sec.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${sec.cols.length}">No staff for this selection.</td></tr>`}</tbody></table></div>`).join('');
  const unset=staffStats(R).filter(s=>s.emp==='Not set'||s.cadre==='Not set').length;
  $('rMsg').textContent=unset?`${unset} staff ${unset===1?'member has':'members have'} no employment type or cadre yet. Fill them in the "Staff details" tab of the Google Sheet.`:'';}
@@ -580,7 +617,7 @@ async function downloadPDF(){
  try{
   await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
   await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
-  const rep=buildReport(applyF(rows(),p=>{const L=rows().filter(r=>r.name===p).pop();const d=Date.now()-(L?L.ts:0);return d<9e5?'live':d<36e5?'idle':'off'}));
+  const rep=buildReport(applyF(rows(),statusOf));
   const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const W=doc.internal.pageSize.getWidth();
   const imgs=document.querySelectorAll('header .logo img');const a=imgs[0]&&imgPNG(imgs[0]),b=imgs[1]&&imgPNG(imgs[1]);
   if(a)doc.addImage(a,'PNG',12,8,18,18);if(b)doc.addImage(b,'PNG',W-30,8,18,18);
@@ -607,14 +644,16 @@ function locCells(w){
 }
 function renderLog(R){
  const q=$('q').value.trim().toLowerCase();
- const list=R.slice().reverse().map(r=>({r,w:where(r)})).filter(({r,w})=>(!sel||r.name===sel)&&(!q||[r.name,r.desig,r.prof.place,r.date,r.time,r.dev,w.range,w.section,w.beat,w.compartment].join(' ').toLowerCase().includes(q)));
- logList=list;$('log').innerHTML=list.map(({r,w},i)=>`<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.desig)}</td><td>${esc(r.prof.place||'–')}</td><td style="white-space:nowrap">${esc(r.date)}</td><td style="white-space:nowrap">${esc(r.time)}</td>${locCells(w)}<td class="n">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</td><td class="n">±${esc(r.acc)} m</td><td><code>${esc(r.dev)}</code></td><td style="white-space:nowrap"><button type="button" class="show" data-i="${i}">Show on map</button> <a class="gm" href="https://www.google.com/maps?q=${encodeURIComponent(r.lat+','+r.lon)}" target="_blank" rel="noopener" title="Open in Google Maps (new tab)">Google ↗</a></td></tr>`).join('')||'<tr><td colspan="13">No matching entries.</td></tr>';
- $('logNote').textContent=`${list.length} of ${R.length} entries`+(sel?` for ${sel}`:'')+'. "–" means the point is outside the loaded boundaries.';
+ const list=R.slice().reverse().filter(r=>{if(sel&&r.name!==sel)return false;if(!q)return true;const w=where(r);return [r.name,r.desig,r.prof.place,r.date,r.time,r.dev,w.range,w.section,w.beat,w.compartment].join(' ').toLowerCase().includes(q)});
+ logList=list.slice(0,logMax).map(r=>({r,w:where(r)}));$('logMore').hidden=list.length<=logMax;$('log').innerHTML=logList.map(({r,w},i)=>`<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.desig)}</td><td>${esc(r.prof.place||'–')}</td><td style="white-space:nowrap">${esc(r.date)}</td><td style="white-space:nowrap">${esc(r.time)}</td>${locCells(w)}<td class="n">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</td><td class="n">±${esc(r.acc)} m</td><td><code>${esc(r.dev)}</code></td><td style="white-space:nowrap"><button type="button" class="show" data-i="${i}">Show on map</button> <a class="gm" href="https://www.google.com/maps?q=${encodeURIComponent(r.lat+','+r.lon)}" target="_blank" rel="noopener" title="Open in Google Maps (new tab)">Google ↗</a></td></tr>`).join('')||'<tr><td colspan="13">No matching entries.</td></tr>';
+ $('logNote').textContent=(list.length>logMax?`Newest ${logMax} shown. `:'')+`${list.length} of ${R.length} entries`+(sel?` for ${sel}`:'')+'. "–" means the point is outside the loaded boundaries.';
 }
 
 function setSrc(state,text){$('srcDot').className='dot '+state;$('srcTxt').textContent=text}
 function freshness(){if(live)setSrc('live','Live · updated '+ago(Date.now()-storedAt))}
-function gotData(v,at){LOG=v;live=true;storedAt=at||Date.now();$('msg').textContent='';render();freshness()}
+function gotData(v,at){LOG=[v[0]];RAW=parseRows(v.slice(1));touch();showData(at)}
+function addData(v){if(v.length){RAW=RAW.concat(parseRows(v));touch()}showData()}
+function showData(at){live=true;storedAt=at||Date.now();$('msg').textContent='';render();freshness()}
 
 // ---------- events ----------
 document.querySelectorAll('[data-base]').forEach(b=>b.addEventListener('click',()=>setBase(b.dataset.base)));
@@ -651,25 +690,51 @@ initMap();buildLayerToggles();render();loadLayers();
 
 // ---------- live sheet: Google Sheets connector inside Claude, public CSV elsewhere ----------
 function parseCSV(t){const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){row.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);out.push(row);row=[];f=''}else f+=c}if(f||row.length){row.push(f);out.push(row)}return out}
-async function csvOnce(){try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Sheet1&headers=1&t=${Date.now()}`);if(!r.ok)throw new Error('HTTP '+r.status);const v=parseCSV(await r.text()).filter(x=>x.some(Boolean));if(!v.length||!/name/i.test(v[0][0]))throw new Error('not shared');gotData(v)}catch(e){if(live)setSrc('idle','Live data paused · retrying');else{setSrc('off','Not connected');$('msg').textContent='Could not read the Google Sheet. Share it as "Anyone with the link can view" for this site to show live positions.'}}}
-async function detOnce(){try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('Staff details')}&headers=1&t=${Date.now()}`);if(!r.ok)return;const v=parseCSV(await r.text()).filter(x=>x.some(Boolean));if(v.length&&/name/i.test(v[0][0])){DET=v;render()}}catch(e){}}
+// The sheet only grows at the bottom, so after the first load each check asks for the last known row and what follows it.
+// When that row has moved (the daily clean-up deletes old entries from the top), everything is read again.
+let seen=0,lastRow='',busy=false;
+async function sheetRows(tq){
+ const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Sheet1&headers=1&tq=${encodeURIComponent(tq)}&t=${Date.now()}`);
+ if(!r.ok)throw new Error('HTTP '+r.status);
+ const v=parseCSV(await r.text());if(!v.length||!/name/i.test(v[0][0]))throw new Error('not shared');return v;
+}
+const filled=v=>v.filter(x=>x.some(Boolean));
+async function csvOnce(){
+ if(busy)return;busy=true;
+ try{
+  if(seen){
+   const v=await sheetRows('select * offset '+(seen-1));
+   if(v[1]&&v[1].join('|')===lastRow){const add=v.slice(2);if(add.length){seen+=add.length;lastRow=add[add.length-1].join('|')}addData(filled(add));return}
+   seen=0;
+  }
+  if(!live)try{   // first show today and yesterday, then read the whole month
+   const v=filled(await sheetRows(`select * where C >= date '${isoIST(Date.now()-864e5)}'`));
+   if(v.length>1){gotData(v);$('msg').textContent='Showing the last two days. Loading older entries…'}
+  }catch(e){}
+  const v=await sheetRows('select *');
+  seen=v.length-1;lastRow=seen?v[seen].join('|'):'';gotData(filled(v));
+ }catch(e){if(live)setSrc('idle','Live data paused · retrying');else{setSrc('off','Not connected');$('msg').textContent='Could not read the Google Sheet. Share it as "Anyone with the link can view" for this site to show live positions.'}}
+ finally{busy=false}
+}
+async function detOnce(){try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('Staff details')}&headers=1&t=${Date.now()}`);if(!r.ok)return;const v=parseCSV(await r.text()).filter(x=>x.some(Boolean));if(v.length&&/name/i.test(v[0][0])){DET=v;touch();render()}}catch(e){}}
 function csvLoop(){detOnce();staffOnce();dirOnce();setInterval(()=>{if(!document.hidden){detOnce();staffOnce();dirOnce()}},300000);csvOnce();setInterval(()=>{if(!document.hidden)csvOnce()},60000)}
 const ERR={needs_reauth:'Your Google Sheets connection has expired. Reconnect Google Sheets in claude.ai Settings → Connectors.',server_not_connected:'Add the Google Sheets connector in claude.ai Settings → Connectors to see live data.',selection_required:'Choose which Google Sheets connector to use when claude.ai asks.',not_in_manifest:'Google Sheets access is turned off for this page.',blocked_by_policy:'Your organisation blocks Google Sheets access for this page.',approval_required:'Allow this page to read Google Sheets to see live data. Press "Refresh now".'};
 let mcp=null;
 function onEv(ev){
  if(ev.type==='data'){const v=ev.result&&ev.result.payload&&ev.result.payload.values;if(Array.isArray(v)&&v.length)gotData(v,ev.result.cache?ev.result.cache.storedAt:Date.now());return}
  const c=ev.error&&ev.error.code;
- if(ERR[c]){live=false;LOG=[];render();$('msg').textContent=ERR[c];setSrc('off','Not connected')}
+ if(ERR[c]){live=false;LOG=[];RAW=[];touch();render();$('msg').textContent=ERR[c];setSrc('off','Not connected')}
  else if(live)setSrc('idle','Live data paused · retrying');
  else $('msg').textContent='Could not reach Google Sheets just now. It will try again in a minute.';
 }
 async function once(){if(!mcp)return csvOnce();try{onEv({type:'data',result:await mcp.callTool(SERVER,'get_values',{spreadsheetId:SHEET,range:'Sheet1!A1:H'},{cache:{refresh:true,gcTime:300000}})})}catch(e){onEv({type:'error',error:e})}}
 $('refresh').addEventListener('click',()=>once());
+$('logMore').addEventListener('click',()=>{logMax+=LOG_STEP;render()});
 const startData=async()=>{
  if(!window.claude)return csvLoop();
  try{mcp=await window.claude.use('mcp')}catch(e){mcp=null}
  if(!mcp)return csvLoop();
- mcp.watchTool(SERVER,'get_values',{spreadsheetId:SHEET,range:'Staff details!A1:C'},ev=>{if(ev.type==='data'){const v=ev.result&&ev.result.payload&&ev.result.payload.values;if(Array.isArray(v)){DET=v;render()}}},{refetchInterval:300000,cache:{staleTime:60000,gcTime:600000}});
+ mcp.watchTool(SERVER,'get_values',{spreadsheetId:SHEET,range:'Staff details!A1:C'},ev=>{if(ev.type==='data'){const v=ev.result&&ev.result.payload&&ev.result.payload.values;if(Array.isArray(v)){DET=v;touch();render()}}},{refetchInterval:300000,cache:{staleTime:60000,gcTime:600000}});
  mcp.watchTool(SERVER,'get_values',{spreadsheetId:SHEET,range:'Sheet1!A1:H'},onEv,{refetchInterval:60000,cache:{staleTime:30000,gcTime:300000}});
 };
 // Simple sign-in screen. Only a salted SHA-256 hash of the password is stored here.
