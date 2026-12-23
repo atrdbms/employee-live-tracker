@@ -4,7 +4,7 @@ Live map and log of field staff locations for Amrabad Tiger Reserve, read from t
 
 - **Map:** street map, Google satellite, or satellite with labels.
 - **Boundaries:** Range, Section, Beat and Compartment layers (`layers/*.geojson`, converted and simplified from the ATR KML files). Each staff ping is matched to the range, section, beat and compartment it falls in.
-- **Live data:** the page reads `Sheet1` of the sheet every minute. The sheet must be shared as "Anyone with the link can view" for this public site to read it.
+- **Live data:** the page first shows today and yesterday, then loads the rest of `Sheet1` (one month is kept). After that it asks every minute only for rows added at the bottom (`offset`), and reads everything again when old rows were deleted. Rows edited by hand in the sheet show after the page is reloaded. The sheet must be shared as "Anyone with the link can view" for this public site to read it.
 - **Employee details:** designation, place of working and photo come from the ATR Employee Database (read only), matched on ID No or on name + designation. Someone not in the database shows the place chosen in the app (`Staff` tab). No mobile or EPF numbers are requested.
 - **Patrol coverage:** patrolled area ÷ area of the person's own beat, section or range, as a percentage, for the chosen dates (last 30 days if none). It is an estimate: the reports are hourly, so a strip (100, 250 or 500 m on each side) is counted along the straight line between reports up to 2 hours and 5 km apart, and a circle around single reports.
 
