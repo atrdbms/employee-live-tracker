@@ -126,7 +126,8 @@ body:not(.locked) #gate{display:none}
 .empty{color:var(--mut);font-size:14px}
 /* official report sheet: always white paper with dark ink, also in dark mode */
 .sheet{color-scheme:light;background:#fff;color:#10222a;border:1px solid var(--line);border-radius:4px;padding:clamp(14px,2.2vw,32px)}
-.lh{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:16px;align-items:center;text-align:center;border-bottom:3px double var(--band);padding-bottom:14px}
+.lhl{display:flex;gap:10px}
+.lh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;text-align:center;border-bottom:3px double var(--band);padding-bottom:14px}
 .lh p{margin:0;font-size:15px}.lh .org{font-size:clamp(18px,2vw,24px);font-weight:800;line-height:1.25;color:var(--band)}
 .rt{margin:18px 0 12px;text-align:center;font-size:18px;line-height:1.3}
 .meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 32px;margin:0;font-size:14px}
@@ -144,7 +145,7 @@ body:not(.locked) #gate{display:none}
 @media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.logo{width:52px;height:52px}.hd{gap:10px}#map{height:60vh}
 table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}
-.lh{grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}.lh .logo{width:44px;height:44px}.lh p{font-size:12px}.lh .org{font-size:17px}
+.lh{gap:8px}.lhl{gap:6px}.lh .logo{width:40px;height:40px}.lh p{font-size:12px}.lh .org{font-size:17px}
 .meta{display:grid}.rep{display:block;min-width:0;border-width:1px 0 0}.rep colgroup{display:none}.rep tbody,.rep tfoot{display:block}.rep.stack tr{padding:10px;border:0;border-bottom:1px solid #c3ced2}.rep.stack tr:nth-child(even){background:#f5f8f9}
 .rep.stack td,.rep.stack td.c,.rep.stack td.r{border:0;padding:3px 0 3px 8.5em;text-align:start;background:none}.rep.stack td::before{width:8em;margin-inline-start:-8.5em;white-space:normal;font-weight:400}
 .rep.stack tfoot tr{background:#e6edef}.rep.stack tfoot td{background:none;border:0}.rep.stack tfoot td:first-child{padding-left:0}.rep.stack tfoot td:first-child::before{display:none}}
@@ -251,7 +252,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     </div>
    </div>
    <div class="sheet">
-    <div class="lh"><span class="logo l-tg" id="lhA"></span><div><p>Government of Telangana</p><p class="org">Amrabad Tiger Reserve</p><p>Employee Live Tracker</p></div><span class="logo l-atr" id="lhB"></span></div>
+    <div class="lh"><span class="lhl"><span class="logo l-tg" id="lhA"></span><span class="logo l-tr" id="lhR"></span></span><div><p>Government of Telangana</p><p class="org">Amrabad Tiger Reserve</p><p>Employee Live Tracker</p></div><span class="logo l-atr" id="lhB"></span></div>
     <h3 class="rt" id="rTitle"></h3>
     <dl class="meta" id="rMeta"></dl>
     <div id="rBody"></div>
@@ -668,9 +669,9 @@ async function downloadPDF(){
   await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
   const rep=buildReport(applyF(rows(),statusOf));
   const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const W=doc.internal.pageSize.getWidth();
-  const imgs=document.querySelectorAll('header .logo:not(.l-tr) img');const a=imgs[0]&&imgPNG(imgs[0]),b=imgs[1]&&imgPNG(imgs[1]);
+  const imgs=document.querySelectorAll('header .logo img');const a=imgs[0]&&imgPNG(imgs[0]),r=imgs[1]&&imgPNG(imgs[1]),b=imgs[2]&&imgPNG(imgs[2]);
   const M=12,TEAL=[11,61,74],mid=(t,y,size,bold)=>{doc.setFontSize(size);doc.setFont('helvetica',bold?'bold':'normal');doc.text(t,W/2,y,{align:'center'})};
-  if(a)doc.addImage(a,'PNG',M,8,20,20);if(b)doc.addImage(b,'PNG',W-M-20,8,20,20);
+  if(a)doc.addImage(a,'PNG',M,8,20,20);if(r)doc.addImage(r,'PNG',M+23,8,20,20);if(b)doc.addImage(b,'PNG',W-M-20,8,20,20);
   mid('Government of Telangana',12,10);doc.setTextColor(...TEAL);mid('AMRABAD TIGER RESERVE',19,16,true);doc.setTextColor(0);mid('Employee Live Tracker',25,10);
   doc.setDrawColor(...TEAL);doc.setLineWidth(.7);doc.line(M,30.5,W-M,30.5);doc.setLineWidth(.2);doc.line(M,31.7,W-M,31.7);
   mid(rep.title,39,13,true);
@@ -733,7 +734,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mapPanel').class
 $('q').addEventListener('input',()=>render());
 $('rType').addEventListener('change',()=>render());
 $('rPdf').addEventListener('click',downloadPDF);
-['lhA','lhB'].forEach((id,i)=>{const im=document.querySelectorAll('header .logo:not(.l-tr) img')[i];if(im)$(id).append(im.cloneNode())});
+['lhA','lhR','lhB'].forEach((id,i)=>{const im=document.querySelectorAll('header .logo img')[i];if(im)$(id).append(im.cloneNode())});
 $('cvW').addEventListener('change',()=>{covW=+$('cvW').value;render()});
 $('log').addEventListener('click',e=>{const b=e.target.closest('button.show');if(!b||!map)return;const it=logList[+b.dataset.i];if(!it)return;const r=it.r,w=it.w;
  if(!inSpan(r)){mapDay=r.date;fitted=true;render()}
