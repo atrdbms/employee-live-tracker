@@ -716,7 +716,8 @@ function renderLog(R){
 }
 
 function setSrc(state,text){$('srcDot').className='dot '+state;$('srcTxt').textContent=text}
-function freshness(){if(live)setSrc('live','Live · updated '+ago(Date.now()-storedAt))}
+let kept='';   // in the ATR-DBMS app: set when the entries are the copy saved on the phone
+function freshness(){if(live&&kept)setSrc('idle',kept);else if(live)setSrc('live','Live · updated '+ago(Date.now()-storedAt))}
 function gotData(v,at){LOG=[v[0]];RAW=parseRows(v.slice(1));touch();showData(at)}
 function addData(v){if(v.length){RAW=RAW.concat(parseRows(v));touch()}showData()}
 function showData(at){live=true;storedAt=at||Date.now();$('msg').textContent='';render();freshness()}
@@ -761,9 +762,9 @@ function parseCSV(t){const out=[];let row=[],f='',q=false;for(let i=0;i<t.length
 // When that row has moved (the daily clean-up deletes old entries from the top), everything is read again.
 let seen=0,lastRow='',busy=false;
 async function sheetRows(tq){
- const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Sheet1&headers=1&tq=${encodeURIComponent(tq)}&t=${Date.now()}`);
+ const url=`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Sheet1&headers=1&tq=${encodeURIComponent(tq)}&t=${Date.now()}`,r=await fetch(url);
  if(!r.ok)throw new Error('HTTP '+r.status);
- const v=parseCSV(await r.text());if(!v.length||!/name/i.test(v[0][0]))throw new Error('not shared');return v;
+ const v=parseCSV(await r.text());kept=window.ATR_SAVED?ATR_SAVED(url):'';if(!v.length||!/name/i.test(v[0][0]))throw new Error('not shared');return v;
 }
 const filled=v=>v.filter(x=>x.some(Boolean));
 async function csvOnce(){
