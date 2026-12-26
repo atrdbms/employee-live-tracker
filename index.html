@@ -317,16 +317,30 @@ const BEAT_ALIAS={chinapallysi:'chintapallysi',nallachelumula:'nallachelamala',k
 // The database has no separate cadre column: the cadre is its Designation, the employment type its Category.
 const empType=v=>{v=String(v||'').trim();return /^out/i.test(v)?'Outsourcing':/^reg/i.test(v)?'Regular':tc(v)};
 // Short names saved by phones, matched to the employee database name. The designation must match too, so another person with the same short name stays separate.
-const NAME_ALIAS=[{name:'basha',desig:/^gisanaly/,to:'Shaik Mahaboob Basha'},{name:'drravikanthm',desig:/biologist/,to:'Dr M. Ravikanth'}];
+const NAME_ALIAS=[{name:'basha',desig:/^gisanaly/,to:'Shaik Mahaboob Basha'},{name:'drravikanthm',desig:/biologist/,to:'Dr M. Ravikanth'},
+ {name:'raghavendra',desig:/^(dyro|deputyrange)/,to:'P Raghavendra'},{name:'kethavathswaminaik',desig:/^(fbo|forestbeat)/,to:'K Swamy Naik'},{name:'vislavathrakeshnaik',desig:/^(fbo|forestbeat)/,to:'V Rakesh Naik'},
+ {name:'jayaraj',desig:/^91\d{10}$/,to:'K Jayaraj'}];   // typed the mobile number as designation; that number is K Jayaraj's in the database
 const fullName=(name,desig)=>{const a=NAME_ALIAS.find(x=>x.name===nameKey(name)&&x.desig.test(key(desig)));return a?a.to:name};
+// Posts in the office's cadre order (regular, then outsourcing). Lists follow it; a post that is not here comes after, A to Z.
+const POSTS=['Field Director','District Forest Officer','Administrative Officer','Technical Officer','Technical Assistant','Senior Assistant','Junior Assistant','FDO','FRO','DyRO','FSO','FBO','Office Subordinate','Driver','Sweeper','Night Watchmen','GIS Analysis','Biologist','Educational Officer','Field Assistant','Basecamp Watcher','Animal Tracker'];
+// Other ways a post was typed on phones before the login checked it with the employee database.
+const POST_ALIAS={dfo:'District Forest Officer',forestdivisionalofficer:'FDO',forestrangeofficer:'FRO',deputyrangeofficer:'DyRO',forestsectionofficer:'FSO',forestbeatofficer:'FBO',basecamp:'Basecamp Watcher'};
+// The proper post for a designation as typed, or 'Not set' when it is no post at all (a mobile number, a place).
+function postOf(v){
+ const k=key(v);if(!k)return'Not set';
+ const e=!POST_ALIAS[k]&&!POSTS.some(x=>key(x)===k)&&DIR.find(x=>key(x.desig)===k);
+ return POST_ALIAS[k]||POSTS.find(x=>key(x)===k)||(e?tc(e.desig):'Not set');
+}
+const postRank=v=>{const i=POSTS.indexOf(v);return v==='Not set'?999:i<0?998:i};
+const byPost=(a,b)=>postRank(a)-postRank(b)||a.localeCompare(b);
 const profCache=new Map();
 function profile(name,desig,dev){
  const ck=name+'|'+desig+'|'+dev;if(profCache.has(ck))return profCache.get(ck);
- const nk=nameKey(name),dk=key(desig),st=STAFF.find(x=>x.dev===dev&&nameKey(x.name)===nk)||null;
+ const nk=nameKey(name),dk=key(postOf(desig)),st=STAFF.find(x=>x.dev===dev&&nameKey(x.name)===nk)||null;
  const same=nk?DIR.filter(e=>nameKey(e.name)===nk):[];
- const db=(st&&st.empId&&same.find(e=>e.id===st.empId))||(l=>l.length===1?l[0]:null)(same.filter(e=>key(e.desig)===dk))||(same.length===1?same[0]:null);
+ const db=(st&&st.empId&&same.find(e=>e.id===st.empId))||(l=>l.length===1?l[0]:null)(same.filter(e=>key(postOf(e.desig))===dk))||(same.length===1?same[0]:null);
  const src=db&&placeLabel(db)?db:st;   // the database wins, so a transfer entered there shows here
- const p={emp:empType(db&&db.category),cadre:tc(db&&db.desig),desig:db&&db.desig||desig,photo:photoUrl(db&&db.photo),place:src?(src===st?st.place:placeLabel(src)):'',range:src&&src.range||'',section:src&&src.section||'',beat:src&&src.beat||''};
+ const p={emp:empType(db&&db.category),cadre:db&&db.desig?postOf(db.desig):'',desig:postOf(db&&db.desig||desig),photo:photoUrl(db&&db.photo),place:src?(src===st?st.place:placeLabel(src)):'',range:src&&src.range||'',section:src&&src.section||'',beat:src&&src.beat||''};
  profCache.set(ck,p);return p;
 }
 const avatar=(name,photo)=>`<span class="ph">${photo?`<img src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-i="${esc(name.charAt(0).toUpperCase())}">`:esc(name.charAt(0).toUpperCase())}</span>`;
@@ -498,7 +512,7 @@ function parseRows(list){
 function rows(){
  if(!dirty)return rowsOut;
  const D=details();
- RAW.forEach(r=>{const d=D[r.name.toLowerCase()]||{};r.prof=profile(r.name,r.desig0,r.dev);r.emp=r.prof.emp||d.emp||'Not set';r.cadre=r.prof.cadre||d.cadre||'Not set';r.desig=tc(r.prof.desig)});
+ RAW.forEach(r=>{const d=D[r.name.toLowerCase()]||{};r.prof=profile(r.name,r.desig0,r.dev);r.emp=r.prof.emp||d.emp||'Not set';r.cadre=r.prof.cadre||d.cadre||'Not set';r.desig=r.prof.desig});
  rowsOut=RAW.slice().sort((a,b)=>a.ts-b.ts);byName=group(rowsOut);dirty=false;
  return rowsOut;
 }
@@ -513,8 +527,8 @@ const geoNames=(k,f)=>GEO[k]?GEO[k].features.map(x=>x.properties).filter(f||(()=
 function filterOptions(A){
  opts('fStaff',uniq(A.map(r=>r.name)),F.staff,'All staff');
  opts('fEmp',uniq(['Regular','Outsourcing'].concat(A.map(r=>r.emp))),F.emp,'All types');
- opts('fCadre',uniq(DIR.map(e=>tc(e.desig)).concat(A.map(r=>r.cadre))),F.cadre,'All cadres');
- opts('fDesig',uniq(A.map(r=>r.desig)),F.desig,'All designations');
+ opts('fCadre',uniq(DIR.map(e=>e.desig&&postOf(e.desig)).concat(A.map(r=>r.cadre))).sort(byPost),F.cadre,'All cadres');
+ opts('fDesig',uniq(A.map(r=>r.desig)).sort(byPost),F.desig,'All designations');
  opts('fRange',uniq(geoNames('range').map(p=>p.RANGE).concat(GEO.range?[]:A.map(r=>where(r).range))),F.range,'All ranges');
  opts('fSection',uniq(geoNames('section',p=>!F.range||p.RANGE===F.range).map(p=>p.SECTION).concat(F.range||!GEO.section?A.filter(r=>!F.range||where(r).range===F.range).map(r=>where(r).section):[])),F.section,'All sections');
  opts('fBeat',uniq(geoNames('beat',p=>(!F.range||p.RANGE===F.range)&&(!F.section||p.SECTION===F.section)).map(p=>p.BEAT).concat(F.range||F.section||!GEO.beat?A.filter(r=>(!F.range||where(r).range===F.range)&&(!F.section||where(r).section===F.section)).map(r=>where(r).beat):[])),F.beat,'All beats');
@@ -617,7 +631,7 @@ function staffStats(R){if(R===statsOf)return statsOut;statsOf=R;return statsOut=
 function calcStats(R){const by={};R.forEach(r=>{(by[r.name]=by[r.name]||[]).push(r)});
  return Object.entries(by).map(([n,q])=>{let d=0;for(let j=1;j<q.length;j++)if(q[j].date===q[j-1].date)d+=hav(q[j-1],q[j]);const ws=q.map(where);
   return{name:n,desig:q[q.length-1].desig,place:q[q.length-1].prof.place||'–',emp:q[0].emp,cadre:q[0].cadre,days:new Set(q.map(r=>r.date)).size,pings:q.length,first:when(q[0]),last:when(q[q.length-1]),dist:d,ranges:uniq(ws.map(w=>w.range)),beats:uniq(ws.map(w=>w.beat))}}).sort((a,b)=>a.name.localeCompare(b.name))}
-function groupRows(S,key){const g={};S.forEach(s=>{const k=s[key];g[k]=g[k]||{k,staff:0,pings:0,days:0,dist:0};g[k].staff++;g[k].pings+=s.pings;g[k].days+=s.days;g[k].dist+=s.dist});return Object.values(g).sort((a,b)=>(a.k==='Not set')-(b.k==='Not set')||a.k.localeCompare(b.k))}
+function groupRows(S,key){const g={};S.forEach(s=>{const k=s[key];g[k]=g[k]||{k,staff:0,pings:0,days:0,dist:0};g[k].staff++;g[k].pings+=s.pings;g[k].days+=s.days;g[k].dist+=s.dist});return Object.values(g).sort((a,b)=>(a.k==='Not set')-(b.k==='Not set')||(key==='cadre'?byPost(a.k,b.k):a.k.localeCompare(b.k)))}
 // Report columns: [heading, width in %, alignment]. The page and the PDF use the same widths, so every table of a report lines up.
 const STAFF_COLS=[['S. No.',4,'c'],['Name',10.5],['Designation',9],['Place of working',9],['Employment',8],['Cadre',6.5],['Days reported',5.5,'r'],['Pings',4.5,'r'],['First report',8,'c'],['Last report',8,'c'],['Distance (km)',6,'r'],['Ranges',8],['Beats',13]];
 const groupCols=t=>[['S. No.',7,'c'],[t,33],['Staff',15,'r'],['Pings',15,'r'],['Staff-days reported',15,'r'],['Distance (km)',15,'r']];
@@ -640,7 +654,7 @@ function buildReport(R){
   sections=groupRows(S,'cadre').map((g,i)=>staffSec(`${i+1}. Cadre: ${g.k} (${g.staff} staff)`,S.filter(s=>s.cadre===g.k)));
   if(!sections.length)sections=[staffSec('Staff-wise details',[])];}
  else if(t==='coverage'){title='Patrol Coverage Report';if(!F.from&&!F.to)period=covDays().map(dmy).join(' to ');const last={};R.forEach(r=>last[r.name]=r);
-  sections=[{h:`Patrolled share of own beat, section or range (${covW} m counted on each side of the track)`,cols:COV_COLS,rows:numbered(covRows(Object.keys(last),last,rows()).map(({name,p,c})=>[name,tc(p.desig),p.place||'–'].concat(c?[c.label,c.area.toFixed(2),c.done.toFixed(2),fmtPct(c.pct),c.pings]:[noArea(p),'–','–','–','–'])))}];}
+  sections=[{h:`Patrolled share of own beat, section or range (${covW} m counted on each side of the track)`,cols:COV_COLS,rows:numbered(covRows(Object.keys(last),last,rows()).map(({name,p,c})=>[name,p.desig,p.place||'–'].concat(c?[c.label,c.area.toFixed(2),c.done.toFixed(2),fmtPct(c.pct),c.pings]:[noArea(p),'–','–','–','–'])))}];}
  else{title=t+' Staff Report';const Q=S.filter(s=>s.emp===t);sections=[staffSec(`${t} staff (${Q.length})`,Q)];}
  const extra=['staff','desig','emp','cadre','status','range','section','beat'].filter(k=>F[k]).map(k=>`${k==='desig'?'Designation':k==='emp'?'Employment':tc(k)}: ${k==='status'?$('fStatus').selectedOptions[0].text:F[k]}`).join(', ');
  const now=new Date(Date.now()+19800000).toISOString();
