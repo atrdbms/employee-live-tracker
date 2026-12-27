@@ -54,15 +54,35 @@ h2{font-size:20px;margin:0 0 10px}
 select,input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 select:focus,input:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
 button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 16px;border-radius:10px;border:0;background:var(--band);color:#fff;cursor:pointer}
-.staff{display:grid;gap:10px}
-.st{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);cursor:pointer;text-align:start;color:var(--ink);font-weight:400}
-.st[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
-.st .nm{font-weight:700}.st .ds,.st .ago{font-size:13px;color:var(--mut)}
-.st .ago{white-space:nowrap;text-align:right}
-.st .who{display:flex;gap:10px;align-items:center}
+/* field staff: a menu of posts; a post opens its names, a name opens its details. Never taller than the map beside it. */
+.roster{display:flex;flex-direction:column;height:0;min-height:100%}
+.roster h2{margin-bottom:10px}
+#stQ{width:100%;flex:none}
+.stabs{display:grid;grid-template-columns:repeat(4,auto);gap:4px;margin:10px 0;flex:none}
+.stabs button{background:none;color:var(--mut);font-size:13px;font-weight:600;padding:4px;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.stabs button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line) inset}
+.stabs .dot,.stg .dot{width:8px;height:8px;animation:none}
+.staff{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.staff .note{padding:0 12px 8px}
+.stg,.st{display:grid;align-items:center;width:100%;border-radius:0;background:none;color:var(--ink);text-align:start}
+.staff button:focus-visible{outline-offset:-3px}
+.staff button:hover{background:var(--card)}
+.stg{grid-template-columns:minmax(0,1fr) auto auto 12px;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);min-height:46px}
+.stg[aria-expanded=true]{position:sticky;top:0;z-index:1;background:var(--card)}
+.stg .lv{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--mut)}
+.stg .ct{font-variant-numeric:tabular-nums;color:var(--mut);min-width:2ch;text-align:right}
+.stg::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.stg[aria-expanded=true]::after{transform:translateY(-2px) rotate(45deg)}
+.st{grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:6px 12px 6px 16px;border-bottom:1px solid var(--line);font-weight:400}
+.st .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st .ago{font-size:13px;color:var(--mut);white-space:nowrap}
+.staff .st[aria-pressed=true]{background:light-dark(#fff6d6,#2b2410);border-bottom:0}
+.st[aria-pressed=true] .nm{white-space:normal}
+.std{display:flex;gap:12px;padding:4px 12px 12px 16px;background:light-dark(#fff6d6,#2b2410);border-bottom:1px solid var(--line);font-size:13px}
+.std dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;flex:1}
+.std dt{color:var(--mut)}.std dd{margin:0;font-weight:600}
 .ph{width:44px;height:44px;border-radius:50%;flex:none;overflow:hidden;display:inline-grid;place-items:center;background:var(--band);color:#fff;font-weight:700;font-size:17px}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
-.st .cov{font-size:13px;font-weight:700}
 .leaflet-popup-content .ph{float:right;width:56px;height:56px;margin:0 0 6px 10px}
 .meter{display:block;height:10px;min-width:90px;border-radius:5px;background:var(--line);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--live)}
@@ -141,7 +161,7 @@ body:not(.locked) #gate{display:none}
 .rep tfoot td{font-weight:700;background:#e6edef;border-top:2px solid var(--band)}
 .sheet .note{margin-top:16px}
 @media(max-width:800px){.charts{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}.roster{height:auto;min-height:0}.staff{flex:none;max-height:min(60vh,480px)}}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.logo{width:52px;height:52px}.hd{gap:10px}#map{height:60vh}
 table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}
 .lh{grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}.lh .logo{width:44px;height:44px}.lh p{font-size:12px}.lh .org{font-size:17px}
@@ -218,10 +238,12 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <div class="mapwrap" id="mapWrap"><div class="mapbtns"><button type="button" id="fullBtn">Full screen</button></div><div id="zoomLvl" aria-live="polite"></div><div id="map" role="region" aria-label="Map of staff positions and boundaries"></div><div class="mapnote" id="mapNote" hidden></div></div>
     <p class="note" id="figNote"></p>
    </section>
-   <section class="panel">
+   <section class="panel roster">
     <h2>Field staff</h2>
+    <input id="stQ" type="search" placeholder="Search name or place" aria-label="Search field staff">
+    <div class="stabs" id="stTabs" role="group" aria-label="Show staff by last report"></div>
     <div class="staff" id="staff"></div>
-    <p class="note">Green: reported in the last 15 minutes. Amber: within the hour. Grey: older. Click a name to show only their trail and their own area.</p>
+    <p class="note">Open a post to see its names. Choose a name for details, trail and own area on the map.</p>
    </section>
   </div>
 
@@ -556,7 +578,7 @@ function render(){
  if(!ranged()&&!dates.includes(mapDay))mapDay=dates[0]||'';
  $('mFrom').value=F.from;$('mTo').value=F.to;
  if(sel&&!people.includes(sel))sel=null;
- $('staff').innerHTML=people.length?people.map(p=>{const r=last[p],s=status(p),w=where(r),cv=coverage(p,r.prof);return `<button class="st" type="button" data-p="${esc(p)}" aria-pressed="${sel===p}"><span class="dot ${s}"></span><span class="who">${avatar(p,r.prof.photo)}<span><span class="nm">${esc(p)}</span><br><span class="ds">${esc(r.desig)}${r.prof.place?'<br>Place of working: '+esc(r.prof.place):''}${w.beat||w.range?'<br>Now in: '+esc([w.beat&&w.beat+' beat',w.range&&w.range+' range'].filter(Boolean).join(', ')):''}</span>${cv?`<br><span class="cov">Patrolled ${fmtPct(cv.pct)} of ${esc(cv.label)}</span>`:''}</span></span><span class="ago">${esc(ago(now-r.ts))}<br>${esc(r.time.slice(0,5))}</span></button>`}).join(''):`<p class="note">${A.length?'No staff match these filters.':'No staff have reported yet. Waiting for the sheet…'}</p>`;
+ roster={people,last,any:A.length>0};drawStaff();
  drawTrail(R,allPeople);
  drawCoverage(people,last,A);
  renderLog(R);
@@ -592,6 +614,39 @@ function drawCharts(R,allPeople){
 
 const MAX_DOTS=8000;   // about 250 staff x 24 hourly reports, with room to spare
 let trailKey='';
+// ---------- field staff menu: posts in cadre order, one open at a time, names inside, details under the chosen name ----------
+let roster={people:[],last:{},any:false},openPost='',stTab='',staffHtml='';
+const ST_TABS=[['','All'],['live','Live'],['idle','1 hour'],['off','Older']];
+function drawStaff(){
+ const {people,last,any}=roster,now=Date.now(),q=$('stQ').value.trim().toLowerCase();
+ const found=people.filter(p=>!q||[p,last[p].prof.place,last[p].desig].join(' ').toLowerCase().includes(q));
+ const count={'':found.length,live:0,idle:0,off:0};found.forEach(p=>count[statusOf(p)]++);
+ const shown=found.filter(p=>!stTab||statusOf(p)===stTab).sort((a,b)=>last[b].ts-last[a].ts);
+ const posts=new Map();shown.forEach(p=>{const d=last[p].desig;if(posts.has(d))posts.get(d).push(p);else posts.set(d,[p])});
+ const tabs=ST_TABS.map(([k,t])=>`<button type="button" data-t="${k}" aria-pressed="${stTab===k}">${k?`<span class="dot ${k}"></span>`:''}${t} ${count[k]}</button>`).join('');
+ const person=p=>{const r=last[p],on=sel===p;
+  return `<button class="st" type="button" data-p="${esc(p)}" aria-pressed="${on}"><span class="dot ${statusOf(p)}"></span><span class="nm">${esc(p)}</span><span class="ago">${esc(ago(now-r.ts))}</span></button>`+(on?personDetails(p,r):'')};
+ const list=[...posts.keys()].sort(byPost).map(d=>{const g=posts.get(d),n=g.filter(p=>statusOf(p)==='live').length,open=!!q||posts.size===1||openPost===d;
+  return `<button class="stg" type="button" data-g="${esc(d)}" aria-expanded="${open}"><span>${esc(d)}</span><span class="lv">${n?`<span class="dot live"></span>${n} live`:''}</span><span class="ct">${g.length}</span></button>`+(open?g.map(person).join(''):'')}).join('')
+  ||`<p class="note">${any?'No staff match.':'No staff have reported yet. Waiting for the sheet…'}</p>`;
+ if(tabs+list===staffHtml)return;staffHtml=tabs+list;
+ // Redrawing replaces the buttons, so keyboard focus is put back on the same one.
+ const f=document.activeElement,at=f&&f.closest('#staff,#stTabs')&&['p','g','t'].find(k=>k in f.dataset),v=at&&f.dataset[at];
+ $('stTabs').innerHTML=tabs;$('staff').innerHTML=list;
+ if(at){const b=[...document.querySelectorAll(`#staff [data-${at}],#stTabs [data-${at}]`)].find(x=>x.dataset[at]===v);if(b)b.focus({preventScroll:true})}
+}
+// Scrolls only the list, not the page: the opened post to the top, or just enough to show the details.
+function showInList(what,top){
+ const box=$('staff');if(top)box.scrollTop=0;
+ const el=box.querySelector(what);if(!el)return;
+ const a=el.getBoundingClientRect(),b=box.getBoundingClientRect(),d=top?a.top-b.top-box.clientTop:a.bottom-b.bottom+box.clientTop;
+ if(d>0)box.scrollTop+=d;
+}
+function personDetails(p,r){
+ const w=where(r),cv=coverage(p,r.prof),now=[w.beat&&w.beat+' beat',w.range&&w.range+' range'].filter(Boolean).join(', ');
+ return `<div class="std">${avatar(p,r.prof.photo)}<dl>`+[['Works at',r.prof.place],['Now in',now],['Last report',r.date+' '+r.time.slice(0,5)],['Patrolled',cv&&`${fmtPct(cv.pct)} of ${cv.label}`]].filter(x=>x[1]).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')+'</dl></div>';
+}
+
 function drawTrail(R,people){
  if(!map)return;
  // Redrawn only when something shown has changed, which also keeps an open popup open.
@@ -740,7 +795,11 @@ function showData(at){live=true;storedAt=at||Date.now();$('msg').textContent='';
 
 // ---------- events ----------
 document.querySelectorAll('[data-base]').forEach(b=>b.addEventListener('click',()=>setBase(b.dataset.base)));
-$('staff').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;sel=sel===b.dataset.p?null:b.dataset.p;fitted=false;render()});
+$('staff').addEventListener('click',e=>{
+ const g=e.target.closest('.stg');if(g){openPost=openPost===g.dataset.g?'':g.dataset.g;drawStaff();if(openPost)showInList('.stg[aria-expanded=true]',true);return}
+ const b=e.target.closest('.st');if(!b)return;sel=sel===b.dataset.p?null:b.dataset.p;if(sel)openPost=roster.last[sel].desig;fitted=false;render();if(sel)showInList('.std')});
+$('stTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){stTab=b.dataset.t;drawStaff()}});
+$('stQ').addEventListener('input',()=>drawStaff());
 for(const [id,k] of [['mFrom','from'],['mTo','to']])$(id).addEventListener('change',()=>{F[k]=$(id).value;sel=null;fitted=false;render()});
 $('fit').addEventListener('click',()=>{fitted=false;render()});
 $('whole').addEventListener('click',()=>{if(map&&over.range)map.fitBounds(over.range.getBounds())});
