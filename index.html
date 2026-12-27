@@ -319,6 +319,8 @@ const empType=v=>{v=String(v||'').trim();return /^out/i.test(v)?'Outsourcing':/^
 // Short names saved by phones, matched to the employee database name. The designation must match too, so another person with the same short name stays separate.
 const NAME_ALIAS=[{name:'basha',desig:/^gisanaly/,to:'Shaik Mahaboob Basha'},{name:'drravikanthm',desig:/biologist/,to:'Dr M. Ravikanth'},
  {name:'raghavendra',desig:/^(dyro|deputyrange)/,to:'P Raghavendra'},{name:'kethavathswaminaik',desig:/^(fbo|forestbeat)/,to:'K Swamy Naik'},{name:'vislavathrakeshnaik',desig:/^(fbo|forestbeat)/,to:'V Rakesh Naik'},
+ {name:'sureshmyathari',desig:/^(fbo|forestbeat)/,to:'M Suresh'},{name:'shivakumar',desig:/^(fbo|forestbeat)/,to:'U. Shiva Kumar'},{name:'mahaboobbasha',desig:/^gisanaly/,to:'Shaik Mahaboob Basha'},
+ {name:'buchaiahbarpati',desig:/^(forestwa|basecamp)/,to:'B. Buchaiah'},{name:'dasarilingaswamy',desig:/^(amrabad|basecamp)/,to:'D. Lingaswamy'},
  {name:'jayaraj',desig:/^91\d{10}$/,to:'K Jayaraj'}];   // typed the mobile number as designation; that number is K Jayaraj's in the database
 const fullName=(name,desig)=>{const a=NAME_ALIAS.find(x=>x.name===nameKey(name)&&x.desig.test(key(desig)));return a?a.to:name};
 // Posts in the office's cadre order (regular, then outsourcing). Lists follow it; a post that is not here comes after, A to Z.
@@ -340,7 +342,7 @@ function profile(name,desig,dev){
  const same=nk?DIR.filter(e=>nameKey(e.name)===nk):[];
  const db=(st&&st.empId&&same.find(e=>e.id===st.empId))||(l=>l.length===1?l[0]:null)(same.filter(e=>key(postOf(e.desig))===dk))||(same.length===1?same[0]:null);
  const src=db&&placeLabel(db)?db:st;   // the database wins, so a transfer entered there shows here
- const p={emp:empType(db&&db.category),cadre:db&&db.desig?postOf(db.desig):'',desig:postOf(db&&db.desig||desig),photo:photoUrl(db&&db.photo),place:src?(src===st?st.place:placeLabel(src)):'',range:src&&src.range||'',section:src&&src.section||'',beat:src&&src.beat||''};
+ const p={name:db?db.name:name,emp:empType(db&&db.category),cadre:db&&db.desig?postOf(db.desig):'',desig:postOf(db&&db.desig||desig),photo:photoUrl(db&&db.photo),place:src?(src===st?st.place:placeLabel(src)):'',range:src&&src.range||'',section:src&&src.section||'',beat:src&&src.beat||''};
  profCache.set(ck,p);return p;
 }
 const avatar=(name,photo)=>`<span class="ph">${photo?`<img src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-i="${esc(name.charAt(0).toUpperCase())}">`:esc(name.charAt(0).toUpperCase())}</span>`;
@@ -507,12 +509,12 @@ function parseRows(list){
  if(c.n<0)return[];
  // Rows whose name or designation is "admin" are test entries and are ignored.
  const isAdmin=v=>String(v||'').trim().toLowerCase()==='admin';
- return list.filter(r=>r&&r[c.n]&&!isAdmin(r[c.n])&&!isAdmin(r[c.d])).map(r=>({name:fullName(String(r[c.n]).trim(),r[c.d]),desig0:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),ts:toTs(r[c.dt],r[c.t])})).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).map(r=>{r.iso=isoIST(r.ts);return r});
+ return list.filter(r=>r&&r[c.n]&&!isAdmin(r[c.n])&&!isAdmin(r[c.d])).map(r=>({name0:fullName(String(r[c.n]).trim(),r[c.d]),desig0:tc(r[c.d]),date:String(r[c.dt]||'').trim().replace(/\//g,'-'),time:String(r[c.t]||''),lat:+r[c.la],lon:+r[c.lo],acc:+r[c.a],dev:String(r[c.dv]||''),ts:toTs(r[c.dt],r[c.t])})).filter(r=>isFinite(r.ts)&&isFinite(r.lat)&&isFinite(r.lon)).map(r=>{r.iso=isoIST(r.ts);return r});
 }
 function rows(){
  if(!dirty)return rowsOut;
  const D=details();
- RAW.forEach(r=>{const d=D[r.name.toLowerCase()]||{};r.prof=profile(r.name,r.desig0,r.dev);r.emp=r.prof.emp||d.emp||'Not set';r.cadre=r.prof.cadre||d.cadre||'Not set';r.desig=r.prof.desig});
+ RAW.forEach(r=>{r.prof=profile(r.name0,r.desig0,r.dev);r.name=r.prof.name;const d=D[r.name.toLowerCase()]||D[r.name0.toLowerCase()]||{};r.emp=r.prof.emp||d.emp||'Not set';r.cadre=r.prof.cadre||d.cadre||'Not set';r.desig=r.prof.desig});
  rowsOut=RAW.slice().sort((a,b)=>a.ts-b.ts);byName=group(rowsOut);dirty=false;
  return rowsOut;
 }
