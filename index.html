@@ -319,7 +319,7 @@ function details(){const m={};const h=(DET[0]||[]).map(x=>String(x).toLowerCase(
 // ---------- employee database (read only): name, designation, place of working, photo ----------
 const EMP_API='https://script.google.com/macros/s/AKfycbw3xHR9jK7GEPl8d8IukYI5m5ASLoobvt5cJjzC7c4z8kGtw1INGqSK2eGsr4KZs9kMug/exec';
 const EMP_SHEET='1tHgRWp41yk4ECGzmKRO0wG-FlKAvsSBQ5JXAGfz8a5A';
-let DIR=[],STAFF=[];
+let DIR=[],STAFF=[],STOPPED=new Set();   // STOPPED: phones of people who have left, "Tracking" in the Staff tab
 const key=v=>String(v??'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const nameKey=v=>String(v??'').toLowerCase().replace(/[^\p{L}\p{M}]/gu,'');
 const photoUrl=v=>/^https:\/\/(drive\.google\.com|lh\d\.googleusercontent\.com)\//.test(v||'')?v:'';
@@ -383,11 +383,13 @@ async function dirOnce(){
  if(!list)try{list=(await gvizRows(EMP_SHEET,'employee data','select A,C,D,E,I,J,K,L,M,N,B')).map(c=>({id:c[0],name:c[1],desig:c[2],place:c[3],division:c[4],range:c[5],section:c[6],beat:c[7],basecamp:c[8],photo:c[9],category:c[10]}))}catch(e){}
  if(list){DIR=list.filter(e=>e.name);profCache.clear();touch();render()}
 }
+const phoneKey=(dev,name)=>dev+'|'+nameKey(name);
 async function staffOnce(){
  try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Staff&headers=1&t=${Date.now()}`);if(!r.ok)return;
   const v=parseCSV(await r.text()),h=(v[0]||[]).map(key),ix=k=>h.indexOf(k),g=(x,k)=>ix(k)<0?'':String(x[ix(k)]||'').trim();
   if(ix('deviceid')<0)return;
   STAFF=v.slice(1).map(x=>({name:g(x,'name'),dev:g(x,'deviceid'),place:g(x,'placeofworking'),range:g(x,'range'),section:g(x,'section'),beat:g(x,'beat'),empId:g(x,'employeeidno')})).filter(x=>x.dev&&(x.place||x.empId));
+  STOPPED=new Set(v.slice(1).filter(x=>/^stopped$/i.test(g(x,'tracking'))).map(x=>phoneKey(g(x,'deviceid'),fullName(g(x,'name'),g(x,'designation')))));
   profCache.clear();touch();render()}catch(e){}
 }
 
@@ -537,7 +539,7 @@ function rows(){
  if(!dirty)return rowsOut;
  const D=details();
  RAW.forEach(r=>{r.prof=profile(r.name0,r.desig0,r.dev);r.name=r.prof.name;const d=D[r.name.toLowerCase()]||D[r.name0.toLowerCase()]||{};r.emp=r.prof.emp||d.emp||'Not set';r.cadre=r.prof.cadre||d.cadre||'Not set';r.desig=r.prof.desig});
- rowsOut=RAW.slice().sort((a,b)=>a.ts-b.ts);byName=group(rowsOut);dirty=false;
+ rowsOut=RAW.filter(r=>!STOPPED.has(phoneKey(r.dev,r.name0))).sort((a,b)=>a.ts-b.ts);byName=group(rowsOut);dirty=false;
  return rowsOut;
 }
 const group=A=>{const m=new Map();A.forEach(r=>{const q=m.get(r.name);if(q)q.push(r);else m.set(r.name,[r])});return m};
